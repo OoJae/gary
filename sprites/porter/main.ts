@@ -46,12 +46,14 @@ await serve("porter", Number(process.env.PORT ?? 8083), {
   },
   "POST /visits": async (req) => { const b = await readJson<{ visitor?: string; lane?: string }>(req, 1000); return { status: 201, json: { id: visits.open(String(b.visitor ?? "someone").slice(0, 64), laneOf(b.lane)).id } }; },
   "POST /visits/([0-9a-f]+)/need": async (req, m) => { visits.need(m[1]!, String((await readJson<{ someone?: string }>(req, 2000)).someone ?? "")); return { json: { ok: true } }; },
-  "POST /visits/([0-9a-f]+)/(pitch|again|fresh)": async (req, m) => {
+  "POST /visits/([0-9a-f]+)/(pitch|fresh)": async (req, m) => {
     const type = String(req.headers["content-type"] ?? "");
     const pitch = type.startsWith("audio/") ? { kind: "audio" as const, audio: await readBody(req, 4_000_000), type } : { kind: "text" as const, text: String((await readJson<{ text?: string }>(req, 4000)).text ?? "") };
-    if (m[2] === "again") await visits.again(m[1]!, pitch); else if (m[2] === "fresh") await visits.fresh(m[1]!, pitch); else visits.pitch(m[1]!, pitch);
+    if (m[2] === "fresh") visits.fresh(m[1]!, pitch); else visits.pitch(m[1]!, pitch);
     return { json: { ok: true } };
   },
+  // They're still typing.
+  "POST /visits/([0-9a-f]+)/here": (_req, m) => { visits.get(m[1]!); return { json: { ok: true } }; },
   "POST /visits/([0-9a-f]+)/leave": async (_req, m) => { await visits.end(m[1]!); return { json: { ok: true } }; },
   "GET /visits/([0-9a-f]+)/screens": (_req, m) => { const v = visits.get(m[1]!); return { json: { gary: v.gary?.screen ?? null, linda: v.linda?.screen ?? null } }; },
   "GET /visits/([0-9a-f]+)/events": (req, m, res) => {

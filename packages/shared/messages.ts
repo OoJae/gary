@@ -18,6 +18,8 @@ export type VisitEvent =
   /** missed is which phrases Linda couldn't know about from this, or null if nobody checked. */
   | { type: "voicemail"; text: string; audio: string | null; tries: number; missed: number[] | null }
   | { type: "choice"; index: number; sent: string | null; line: string }
+  /** She rings back. What she says never gives the answer away: her computer doesn't know it. */
+  | { type: "said"; line: string; audio: string | null }
   | { type: "result"; verdict: Verdict; yours: string; people: Person[]; leftOut: string[] }
   | { type: "next-ready"; asset: string; copiedAt: string }
   | { type: "destroyed"; asset: string; who: "gary" | "linda"; copiedAt: string; destroyedAt: string }
@@ -30,4 +32,4 @@ export interface HearRequest { code: string; linda: string; kind: "text"; text: 
 export interface FiveRequest { code: string; people: Person[] }
 /** And this once, from Gary. */
 export interface VoicemailRequest { code: string; text: string; audio: string | null }
-export type LindaEvent = { type: "listening"; text: string } | { type: "choice"; index: number; choice: Choice } | { type: "done"; choices: Choice[] } | { type: "problem"; message: string };
+export type LindaEvent = { type: "listening"; text: string } | { type: "choice"; index: number; choice: Choice } | { type: "said"; line: string; audio: string | null } | { type: "done"; choices: Choice[] } | { type: "problem"; message: string };

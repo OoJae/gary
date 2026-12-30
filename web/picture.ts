@@ -1,15 +1,46 @@
-/** A picture of your result, drawn in your browser. Nothing is sent anywhere. */
-export async function picture(headline: string, voicemail: string, asset: string, right: number) {
-  const c = document.createElement("canvas"); c.width = 1200; c.height = 630; const g = c.getContext("2d")!;
-  await Promise.all([document.fonts.load('800 60px Overpass'), document.fonts.load('40px "Patrick Hand"')]);
-  const lines = (text: string, font: string, width: number) => { g.font = font; const out: string[] = []; let l = ""; for (const w of text.split(" ")) { if (g.measureText(`${l} ${w}`).width > width && l) { out.push(l); l = w; } else l = l ? `${l} ${w}` : w; } out.push(l); return out; };
-  g.fillStyle = "#f3c44e"; g.fillRect(0, 0, 1200, 630); g.fillStyle = "#4c6759"; g.fillRect(0, 560, 1200, 70); g.fillStyle = "#2d4036"; g.fillRect(0, 554, 1200, 6);
-  let size = 62, head = lines(headline, `800 ${size}px Overpass`, 1080); while (head.length > 3 && size > 36) { size -= 4; head = lines(headline, `800 ${size}px Overpass`, 1080); }
-  g.fillStyle = "#18201b"; g.textBaseline = "top"; let y = 52; for (const l of head) { g.fillText(l, 60, y); y += size * 1.08; }
-  let hs = 40, hand = lines(voicemail, `${hs}px "Patrick Hand"`, 980); while (hand.length * hs * 1.25 > 470 - y && hs > 22) { hs -= 2; hand = lines(voicemail, `${hs}px "Patrick Hand"`, 980); }
-  y += 26; const h = hand.length * hs * 1.25 + 56; g.fillStyle = "#0003"; g.fillRect(64, y + 8, 1080, h); g.fillStyle = "#fffdf6"; g.fillRect(60, y, 1080, h); g.fillStyle = "#18201b"; g.font = `${hs}px "Patrick Hand"`; hand.forEach((l, i) => g.fillText(l, 110, y + 30 + i * hs * 1.25));
-  // Linda's five goes, as pins, where there's room.
-  const py = y + h + 48; if (py < 525) { for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(78 + i * 46, py, 16, 0, Math.PI * 2); if (i < right) { g.fillStyle = "#f05a0e"; g.fill(); } else { g.strokeStyle = "#18201b88"; g.lineWidth = 3; g.stroke(); } } g.fillStyle = "#18201b"; g.font = "700 26px Overpass"; g.fillText(`Right ${right} out of 5`, 304, py - 12); }
-  g.fillStyle = "#f1f5ee"; g.font = "800 28px Overpass"; g.fillText("Gary Has Never Heard This", 60, 583); g.font = "600 22px Overpass"; const tag = `ASSET ${asset}`; g.fillText(tag, 1140 - g.measureText(tag).width, 586);
-  const a = document.createElement("a"); a.download = "gary.png"; a.href = c.toDataURL("image/png"); a.click();
+/** A picture of your strip, drawn in your browser. Nothing is sent anywhere unless you share it. */
+import type { Piece, Strip } from "../packages/shared/strip.ts";
+import { curly } from "./desk.ts";
+
+const INK = "#18201b", FADED = "#9aa39c", PAPER = "#fffdf6", ORANGE = "#f05a0e";
+interface Word { text: string; colour: string }
+
+/** A word that starts with \0 is stuck to the one before it, like the full stop after a faded word. */
+function asWords(said: Piece[]): Word[] {
+  const out: Word[] = []; let stuck = false;
+  for (const p of said) for (const t of curly(p.text).split(/(\s+)/)) { if (!t) continue; const gap = /^\s+$/.test(t); if (!gap) out.push({ text: stuck ? `\0${t}` : t, colour: p.lost ? FADED : INK }); stuck = !gap; }
+  return out;
+}
+
+export async function picture(headline: string, strips: Array<{ strip: Strip; name: string }>, site: string) {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!, W = 1200, M = 48, GAP = 16; c.width = W;
+  await Promise.all(["800 60px Overpass", "600 24px Overpass", '30px "Patrick Hand"'].map((f) => document.fonts.load(f)));
+  const lay = (words: Word[], font: string, width: number) => { g.font = font; const space = g.measureText(" ").width, lines: Array<Array<Word & { x: number }>> = [[]]; let x = 0; for (const w of words) { const tied = w.text.startsWith("\0"), text = w.text.replace("\0", ""), wide = g.measureText(text).width, at = x && !tied ? x + space : x; if (at + wide > width && x && !tied) { lines.push([{ ...w, text, x: 0 }]); x = wide; } else { lines.at(-1)!.push({ ...w, text, x: at }); x = at + wide; } } return lines; };
+  const plain = (t: string, colour = INK): Word[] => curly(t).split(/\s+/).map((text) => ({ text, colour })), end = (s: string) => `${s.replace(/[.!]+$/, "")}.`;
+  const wide = [370, 400, W - 2 * M - 2 * GAP - 770], PAD = 20, many = strips.length > 1;
+  const rows = strips.map(({ strip: s, name }) => {
+    const said = asWords(s.said); if (said[0]) said[0].text = `“${said[0].text}`; if (said.at(-1)) said.at(-1)!.text += "”";
+    const a = lay(said, "600 23px Overpass", wide[0]! - 2 * PAD), b = lay(plain(s.told), '29px "Patrick Hand"', wide[1]! - 2 * PAD), d = lay(plain(s.sent ? `Someone ${end(s.sent)}` : "Nobody. She couldn’t tell."), "800 23px Overpass", wide[2]! - 2 * PAD), m = s.sent === s.meant ? [] : lay(plain(`I meant someone ${end(s.meant)}`), "600 19px Overpass", wide[2]! - 2 * PAD);
+    return { s, name, a, b, d, m, high: 58 + Math.max(a.length * 30, b.length * 34, d.length * 29 + (m.length ? 10 + m.length * 25 : 0) + 44) + PAD };
+  });
+  // Whoever sees this hasn't met her, and it's you who's showing it.
+  const head = lay(plain(headline.replace(/^She/, "Gary’s wife").replace(/\byou\b/, "me")), "800 45px Overpass", W - 2 * M), top = 44 + head.length * 50 + 22;
+  const need = top + rows.reduce((h, r) => h + r.high + (many ? 40 : 0) + 22, 0) + 74; c.height = Math.max(630, need);
+  g.fillStyle = "#f3c44e"; g.fillRect(0, 0, W, c.height); g.fillStyle = "#4c6759"; g.fillRect(0, c.height - 64, W, 64); g.fillStyle = "#2d4036"; g.fillRect(0, c.height - 70, W, 6); g.textBaseline = "top";
+  const draw = (lines: ReturnType<typeof lay>, font: string, x: number, y: number, high: number) => { g.font = font; lines.forEach((l, i) => { for (const w of l) { g.fillStyle = w.colour; g.fillText(w.text, x + w.x, y + i * high); } }); };
+  draw(head, "800 45px Overpass", M, 44, 50);
+  let y = top + Math.max(0, (c.height - need) / 2);
+  for (const r of rows) {
+    if (many) { g.fillStyle = INK; g.font = "800 24px Overpass"; g.fillText(r.name, M, y); y += 40; }
+    let x = M; ["I said", "Gary told his wife", "She sent me"].forEach((h, i) => { g.fillStyle = "#0002"; g.fillRect(x + 3, y + 6, wide[i]!, r.high); g.fillStyle = PAPER; g.fillRect(x, y, wide[i]!, r.high); g.fillStyle = "#a83c00"; g.font = "800 17px Overpass"; g.fillText(h, x + PAD, y + PAD); g.fillRect(x + PAD, y + PAD + 23, wide[i]! - 2 * PAD, 2); x += wide[i]! + GAP; });
+    draw(r.a, "600 23px Overpass", M + PAD, y + 58, 30); draw(r.b, '29px "Patrick Hand"', M + wide[0]! + GAP + PAD, y + 56, 34);
+    const sx = M + wide[0]! + wide[1]! + 2 * GAP + PAD; draw(r.d, "800 23px Overpass", sx, y + 58, 29); draw(r.m, "600 19px Overpass", sx, y + 58 + r.d.length * 29 + 10, 25);
+    for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(sx + 10 + i * 27, y + r.high - 30, 9, 0, Math.PI * 2); if (i < r.s.right) { g.fillStyle = ORANGE; g.fill(); } else { g.strokeStyle = "#18201b77"; g.lineWidth = 2; g.stroke(); } }
+    g.fillStyle = INK; g.font = "700 19px Overpass"; g.fillText(`${r.s.right} out of 5`, sx + 146, y + r.high - 39); y += r.high + 22;
+  }
+  g.fillStyle = "#f1f5ee"; g.font = "800 25px Overpass"; g.fillText("Gary has never met you either.", M, c.height - 43); g.font = "600 22px Overpass"; const where = site.replace(/^https?:\/\//, "").replace(/\/$/, ""); g.fillText(where, W - M - g.measureText(where).width, c.height - 41);
+  const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/png")), file = new File([blob], "gary.png", { type: "image/png" });
+  // Phones have somewhere to send it. Everywhere else it's saved.
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: `Gary has never met you either. ${site}` }).catch(() => {}); return; }
+  const a = document.createElement("a"); a.download = "gary.png"; a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

@@ -263,7 +263,7 @@ test("a line that points at her list, or at a friend she made up, is never shown
   for (const l of ["They fix boilers, so that's the one with no heating.", "I can't tell what they do, so no one.", "They'd sort your mum's tablets out.", "They're the one for the cold house.", "One boiler, one plumber. Done.", "Someone needs them on Saturday."]) assert.ok(!oddLine(l, known), l);
   const c = (sent: string | null, line: string) => ({ sent, line, order: [] });
   assert.equal(tally([c("a", ""), c("a", "They fix boilers."), c("b", "Other.")], "a").line, "They fix boilers.");
-  assert.equal(tally([c("a", ""), c("a", "")], "a").line, "That's who I'd send, love."); assert.match(tally([c(null, "")], "a").line, /can't tell/);
+  assert.equal(tally([c("a", ""), c("a", "")], "a").line, "That's who I'd send, love."); assert.match(tally([c(null, "")], "a").line, /what they actually do/);
 });
 test("an odd line goes, and the choice behind it stays", async () => {
   const people = ["a", "b", "c", "d", "e"].map((id) => ({ id, someone: `whose ${id} is broken`, area: "" })); let n = 0;

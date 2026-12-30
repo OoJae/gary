@@ -30,7 +30,7 @@ async function setup() {
 test("the page's server: files, limits, guesses, judges, and the screen", async (t) => {
   const s = await setup(); t.after(s.stop);
   await t.test("the page and its parts are served, and nothing else is", async () => {
-    for (const p of ["/", "/app.ts", "/style.css", "/game.json", "/fonts/overpass.woff2", "/screen-viewer/core/rfb.js"]) assert.equal((await fetch(s.base + p)).status, 200, p);
+    for (const p of ["/", "/app.ts", "/style.css", "/game.json", "/call.json", "/call/gary.mp3", "/call/wife.mp3", "/packages/shared/strip.ts", "/fonts/overpass.woff2", "/screen-viewer/core/rfb.js"]) assert.equal((await fetch(s.base + p)).status, 200, p);
     assert.match((await fetch(`${s.base}/app.ts`)).headers.get("content-type")!, /javascript/);
     for (const p of ["/package.json", "/../package.json", "/%2e%2e/package.json", "/sprites/web/main.ts"]) assert.equal((await fetch(s.base + p)).status, 404, p);
   });
@@ -42,6 +42,10 @@ test("the page's server: files, limits, guesses, judges, and the screen", async 
     };
     await look("/", "a visitor"); await look("/listen", "a listener"); assert.ok(seen.has("/takes.ts") && seen.has("/listen.ts") && seen.size > 12, [...seen].join(" "));
     const { default: items } = (await import("./listening.json", { with: { type: "json" } })) as { default: Array<{ sound: string }> }; for (const x of items) assert.equal((await fetch(`${s.base}/listen/${x.sound}.mp3`)).status, 200);
+  });
+  await t.test("a link to the page has a picture, at whatever address it was opened from", async () => {
+    const html = await (await fetch(s.base)).text(), [, card] = html.match(/property="og:image" content="([^"]+)"/)!; assert.equal(card, `${s.base}/card.jpg`); assert.ok(!html.includes("{{"));
+    const r = await fetch(card!); assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg");
   });
   await t.test("asking for the headers alone works too", async () => {
     const r = await fetch(s.base, { method: "HEAD" }); assert.equal(r.status, 200); assert.match(r.headers.get("content-type")!, /html/); assert.equal(await r.text(), ""); assert.equal((await fetch(`${s.base}/package.json`, { method: "HEAD" })).status, 404);

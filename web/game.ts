@@ -1,4 +1,4 @@
-/** Be Linda. Recorded runs, so it works even when every computer is out. */
+/** Be his wife. Recorded runs, so it works even when every computer is out. */
 import type { Choice, Person } from "../packages/shared/types.ts";
 import { Board } from "./board.ts";
 import { make } from "./desk.ts";
@@ -21,7 +21,7 @@ export async function game(onDone: () => void) {
       const box = make("div", "", "after"), left = make("div"), side = make("div");
       left.append(make("p", "What the stranger actually said", "label"), make("q", r.said));
       const crowd = make("p"); 
-      side.append(make("h3", id === r.yours ? "You got it." : id === "nobody" ? (r.right > 2 ? "Linda could." : "Nor could Linda.") : "Not them."), make("p", `The pins are Linda’s. She got it right ${r.right} ${r.right === 1 ? "time" : "times"} out of 5.`), crowd);
+      side.append(make("h3", id === r.yours ? "You got it." : id === "nobody" ? (r.right > 2 ? "She could." : "Nor could she.") : "Not them."), make("p", `The pins are his wife’s. She got it right ${r.right} ${r.right === 1 ? "time" : "times"} out of 5.`), crowd);
       const last = n === rounds.length - 1, go = make("button", last ? "Now tell Gary what you do" : r.next, "go"); go.type = "button"; go.style.marginTop = "18px";
       go.onclick = () => { if (last) return onDone(); n++; show(); $("play").scrollIntoView(); };
       side.append(go); box.append(left, side); after.replaceChildren(box);

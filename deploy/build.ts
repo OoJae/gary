@@ -50,13 +50,15 @@ const servicesOf = (name: Name, marks: { gary: string; linda: string }): Record<
   "linda-mold": { linda: service("linda/main.ts", 8082) },
   "gary-porter": { porter: service("porter/main.ts", 8083, { GARY_CHECKPOINT: marks.gary, LINDA_CHECKPOINT: marks.linda }) },
   "gary-web": {
-    http: service("web/main.ts", 8080, { PORTER_URL: PORTER, COUNTER_PORT: "8084", ...(o.voice ? { VOICE: "on" } : {}) }),
+    http: service("web/main.ts", 8080, { PORTER_URL: PORTER, COUNTER_PORT: "8084", PUBLIC_URL: site, ...(o.voice ? { VOICE: "on" } : {}) }),
     // The same program, behind a second door. It has no public address, and only the office has a key to it.
     counter: { endpoint: { port: 8084, protocol: "http" }, description: "Takes the owner chose to publish" },
   },
-  "gary-office": { http: service("web/main.ts", 8080, { OFFICE: "on", PORTER_URL: PORTER, COUNTER_URL: "http://counter--gary-web.sprite.internal", WEB_HOME: "/home/sprite/office", ...(o.voice ? { VOICE: "on" } : {}) }) },
+  "gary-office": { http: service("web/main.ts", 8080, { OFFICE: "on", PORTER_URL: PORTER, COUNTER_URL: "http://counter--gary-web.sprite.internal", WEB_HOME: "/home/sprite/office", PUBLIC_URL: site, ...(o.voice ? { VOICE: "on" } : {}) }) },
 })[name]!;
 
+/** The page's own address, for link previews and the pictures people share. */
+let site = "";
 const say = (s: string) => console.log(s);
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, "").slice(0, 12);
 
@@ -111,6 +113,7 @@ async function all() {
 /** Once he's met someone, sending new code mustn't open the way back to the copies. */
 const toldAlready = async () => !DRY && (await exec("gary-original", "test -f ~/gary/once.json && echo told || echo not")).trim() === "told";
 async function finish() {
+  site = (await find("gary-web"))?.url ?? "";
   // Fly leaves a service alone when its settings haven't changed, so the molds would go on running the code from before.
   const ready = async (name: Name) => { await putServices(name); for (const s of Object.keys(servicesOf(name, { gary: "", linda: "" }))) await api("POST", `/sprites/${name}/services/${s}/restart`); return mark(name); };
   const [gary, linda] = await Promise.all([ready("gary-mold"), ready("linda-mold")]);

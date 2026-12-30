@@ -21,6 +21,8 @@ const HOME = process.env.WEB_HOME ?? "/home/sprite/web";
 await mkdir(HOME, { recursive: true });
 /** Whether Gary can hear and speak. Off until Deepgram is connected. */
 const VOICE = process.env.VOICE === "on";
+/** The public address. Your own copy of the page needs it too, for the pictures you share. */
+const PUBLIC = process.env.PUBLIC_URL?.replace(/\/$/, "") || null;
 /** Changes daily and is never written down, so visitors can be counted but not followed. */
 let salt = randomBytes(16), saltDay = new Date().getUTCDate();
 /** Whose private link this is, or null. A file of "name key" lines: node deploy/build.ts judges */
@@ -41,8 +43,8 @@ async function shelve(from: URL, at: string, only?: string) {
   }
 }
 await shelve(SITE, "/");
-// The one piece the page shares with the servers. The rest it only takes types from, and those are gone by now.
-await shelve(new URL("../../packages/shared/", import.meta.url), "/packages/shared/", "takes.ts");
+// What the page shares with the servers. The rest it only takes types from, and those are gone by now.
+for (const shared of ["takes.ts", "strip.ts"]) await shelve(new URL("../../packages/shared/", import.meta.url), "/packages/shared/", shared);
 const NOVNC = new URL("../../node_modules/@novnc/novnc/", import.meta.url);
 for (const part of ["core/", "vendor/"]) await shelve(new URL(part, NOVNC), `/screen-viewer/${part}`);
 const FONTS = { "patrick-hand.woff2": "@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2", "overpass.woff2": "@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2", "overpass-mono.woff2": "@fontsource/overpass-mono/files/overpass-mono-latin-600-normal.woff2" };
@@ -95,17 +97,21 @@ const pass = async (r: Response) => ({ status: r.status, json: await r.json() })
 /** Only this site's own page may ask for things. */
 function ownPage(req: IncomingMessage) { const o = req.headers.origin; if (o && new URL(o).host !== (req.headers["x-forwarded-host"] ?? req.headers.host)) throw new Refused(403, "not from there"); }
 
+/** Where the visitor thinks they are. Anything odd in it is left out, because it goes into the page. */
+const addressOf = (req: IncomingMessage) => { const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? ""); return /^[\w.-]+(:\d+)?$/.test(host) ? `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${host}` : ""; };
 function file(req: IncomingMessage, _m: RegExpMatchArray, res: ServerResponse, page?: string) {
   const path = page ?? decodeURIComponent((req.url ?? "/").split("?")[0]!);
   const f = files.get(path === "/" ? "/index.html" : path);
   if (!f) throw new Refused(404, "nothing here");
-  res.writeHead(200, { "content-type": f.type, "content-length": f.body.length, "cache-control": /\.(woff2|mp3|jpg|png)$|^\/screen-viewer\//.test(path) ? "public, max-age=86400" : "no-cache", ...HEADERS });
-  res.end(f.body);
+  // Link previews need a whole address for the picture.
+  const body = f.type === TYPES.html ? Buffer.from(f.body.toString().replaceAll("{{SITE}}", PUBLIC ?? addressOf(req))) : f.body;
+  res.writeHead(200, { "content-type": f.type, "content-length": body.length, "cache-control": /\.(woff2|mp3|jpg|png)$|^\/screen-viewer\//.test(path) ? "public, max-age=86400" : "no-cache", ...HEADERS });
+  res.end(body);
 }
 
 const server = await serve("web", Number(process.env.PORT ?? 8080), {
   "GET /healthz": async () => ({ json: { ok: true, porter: (await porter("/status").then((r) => r.ok).catch(() => false)) } }),
-  "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, search: s.search ?? "words", busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
+  "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, site: PUBLIC, search: s.search ?? "words", busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
   "POST /api/guess": async (req, _m, res) => {
     ownPage(req);
     const g = JSON.parse((await readBody(req, 500)).toString() || "{}") as { round?: string; pick?: string };
@@ -127,7 +133,7 @@ const server = await serve("web", Number(process.env.PORT ?? 8080), {
   ...office?.routes,
   ...listening?.routes,
   ...(office ? {} : { "GET /listen": (req: IncomingMessage, m: RegExpMatchArray, res: ServerResponse) => file(req, m, res, "/listen.html") }),
-  "POST /api/visit/([0-9a-f]{16})/(need|pitch|again|fresh|leave)": async (req, m) => {
+  "POST /api/visit/([0-9a-f]{16})/(need|pitch|fresh|here|leave)": async (req, m) => {
     ownPage(req);
     // Your own office may send a longer memo from your phone.
     const body = await readBody(req, office ? 4_000_000 : LIMITS.pitchBytes);

@@ -88,11 +88,14 @@ async function choose(model: Model, voicemail: string | null, people: Person[], 
   }
 }
 
+/** What she says when she can't tell. It's always this: a question she made up herself let slip words Gary never said. */
+export const ASK = "Ask them what they actually do, love, and who for.";
+
 export function tally(choices: Choice[], yours: string): Verdict {
   const count = new Map<string | null, number>();
   for (const c of choices) count.set(c.sent, (count.get(c.sent) ?? 0) + 1);
   // Most often wins. A draw goes to whichever she said first.
   let sent: string | null = null, best = 0;
   for (const c of choices) { const n = count.get(c.sent)!; if (n > best) { best = n; sent = c.sent; } }
-  return { choices, right: count.get(yours) ?? 0, sent, line: choices.find((c) => c.sent === sent && c.line)?.line ?? (sent ? "That's who I'd send, love." : "I can't tell what they do from that, love.") };
+  return { choices, right: count.get(yours) ?? 0, sent, line: sent ? choices.find((c) => c.sent === sent && c.line)?.line ?? "That's who I'd send, love." : ASK };
 }

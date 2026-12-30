@@ -2,7 +2,9 @@
 const POSTS = [["£640", "38-inch ride-on, runs lovely, seat torn", "Seat has a rip but it doesn't bother me and it won't bother you."], ["£400", "Ride-on, cuts left only", "Steering's gone one way. If your garden is round you're laughing."], ["£900 ono", "Garden tractor with cup holder", "Cup holder fitted by my late father. Mower works too."], ["swap", "Will swap ride-on for a boat", "Moved to a flat by the sea. No lawn. Regret nothing."], ["free", "Free ride-on. Has wasps.", "You take the mower, you take the wasps."]];
 export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-export function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+export function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", cls = ""): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (text) e.textContent = curly(text); if (cls) e.className = cls; return e; }
+/** One kind of apostrophe, whoever typed it. */
+export const curly = (text: string) => text.replaceAll("'", "’");
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB");
 
 /** A strand of tinsel over the top of a monitor. Drawn once, the same every time. */
@@ -17,7 +19,7 @@ export function tinsel(monitor: HTMLElement) {
 }
 
 export class Desk {
-  readonly #el: HTMLElement; readonly #page: HTMLElement; readonly #mower: HTMLElement; readonly #tag: HTMLElement; readonly #copied: HTMLElement;
+  readonly #el: HTMLElement; readonly #view: HTMLElement; readonly #page: HTMLElement; readonly #mower: HTMLElement; readonly #tag: HTMLElement; readonly #copied: HTMLElement;
   #hands: Promise<void> = Promise.resolve(); #run = 0; #viewer: { disconnect(): void } | null = null;
   constructor(el: HTMLElement) {
     this.#el = el;
@@ -26,31 +28,33 @@ export class Desk {
     for (const [price, title, body] of POSTS) { const li = make("li"); li.append(make("i", price), make("b", title), body!); list.append(li); }
     forum.append(make("header", "Ride-On Owners' Forum"), list); this.#mower.append(make("b", "Second-hand mowers"), forum);
     this.#tag = make("div", "", "tag"); this.#copied = make("small");
-    el.append(notes, this.#mower, this.#tag);
+    // On a phone only half his screen fits, so the page looks from one window to the other.
+    this.#view = make("div", "", "view"); this.#view.append(notes, this.#mower); el.append(this.#view, this.#tag);
   }
   reset(asset: string, copied: string) {
     this.#run++; this.#hands = Promise.resolve(); this.#viewer?.disconnect(); this.#viewer = null; this.#el.querySelector(".real")?.remove();
-    this.#page.replaceChildren(make("p")); this.#mower.classList.remove("front");
+    this.#page.replaceChildren(make("p")); this.#front(false);
     this.#tag.textContent = asset; this.#copied.textContent = copied; this.#tag.append(this.#copied);
   }
   /** Type a line, one key at a time. */
   write(line: string): Promise<void> {
     const run = this.#run;
     return (this.#hands = this.#hands.then(async () => {
-      this.#mower.classList.remove("front");
+      this.#front(false);
       const p = this.#page.lastElementChild!;
       for (const ch of calm ? [line] : line) { if (run !== this.#run) return; p.textContent += ch; if (!calm) await wait(28); }
       if (run !== this.#run) return;
       this.#page.append(make("p")); this.#page.scrollTop = 1e6;
     }));
   }
-  mowers() { const run = this.#run; void this.#hands.then(() => { if (run === this.#run) this.#mower.classList.add("front"); }); }
+  mowers() { const run = this.#run; void this.#hands.then(() => { if (run === this.#run) this.#front(true); }); }
+  #front(mowers: boolean) { this.#mower.classList.toggle("front", mowers); this.#view.classList.toggle("away", mowers); }
   /** Try to show the real screen. Resolves to false when there isn't one. */
   async live(path: string): Promise<boolean> {
     const run = this.#run;
     try {
       const { default: RFB } = await import(`${location.origin}/screen-viewer/core/rfb.js`) as { default: new (el: HTMLElement, url: string, o: object) => EventTarget & { disconnect(): void; viewOnly: boolean; scaleViewport: boolean; background: string } };
-      const holder = make("div", "", "real"); Object.assign(holder.style, { position: "absolute", inset: "0", zIndex: "9", opacity: "0" }); this.#el.append(holder);
+      const holder = make("div", "", "real"); Object.assign(holder.style, { position: "absolute", inset: "0", zIndex: "9", opacity: "0" }); this.#view.append(holder);
       const rfb = new RFB(holder, `${location.origin.replace(/^http/, "ws")}${path}`, { shared: true, wsProtocols: ["binary"] });
       rfb.viewOnly = true; rfb.scaleViewport = true; rfb.background = "transparent";
       const ok = await new Promise<boolean>((r) => { rfb.addEventListener("connect", () => r(true)); rfb.addEventListener("disconnect", () => r(false)); setTimeout(() => r(false), 12_000); });

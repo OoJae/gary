@@ -1,5 +1,4 @@
 /** The service on Gary's computer. The mold refuses visitors; each copy takes one and then only answers questions about it. */
-import { timingSafeEqual } from "node:crypto";
 import type { VisitEvent, HearRequest, VoicemailRequest } from "../../packages/shared/messages.ts";
 import { splitPhrases, trimToLimit, wordsFromText } from "../../packages/shared/phrases.ts";
 import { LIMITS } from "../../packages/shared/limits.ts";
@@ -18,12 +17,9 @@ import { lastSaved, moveIn, today } from "./home.ts";
 const name = myName();
 const bornAt = new Date().toISOString();
 const model = mind(); model.catch(() => {});
-let paired: { code: string; linda: string } | null = null;
 let feed: Feed<VisitEvent> | null = null;
-let hearing = 0;
 await desk.start(name);
 
-const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const paceOf = Number(process.env.PACE ?? 1);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms * paceOf));
 
@@ -64,12 +60,9 @@ async function hear(words: ReturnType<typeof wordsFromText>, out: Feed<VisitEven
 
 function begin(code: string, linda: string, words: () => Promise<ReturnType<typeof wordsFromText>>): AsyncIterable<unknown> {
   if (!isCopy(name)) throw new Refused(403, "this is the one Garys are copied from. He doesn't meet anyone.");
-  if (feed && !feed.closed) throw new Refused(409, "he's already listening to someone");
-  // The same Gary can be told again, with a new Linda and a new code. That's the only thing he can be asked twice.
-  if (hearing >= 3) throw new Refused(429, "he's heard enough for one day");
+  // Once. After that he's no longer someone who has never heard it.
+  if (feed) throw new Refused(409, "he's already met someone. Copy another one");
   if (code.length < 16) throw new Refused(400, "no code");
-  if (paired && same(paired.code, code)) throw new Refused(409, "that code has been used");
-  paired = { code, linda }; hearing++;
   const out = (feed = new Feed<VisitEvent>());
   void (async () => {
     try { await hear(await words(), out, linda, code); }

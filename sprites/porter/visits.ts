@@ -25,11 +25,14 @@ class Visit {
   startedAt: number;
   lane: Lane; visitor: string;
   gary: Copy | null = null; linda: Copy | null = null;
-  /** Fetched while they read the result, so nobody waits for him. One per visit. */
-  next: Copy | null = null; nextAsked = false;
+  /** Fetched while they read the result, so nobody waits for him. */
+  next: Copy | null = null; coming: Promise<void> | null = null;
+  /** How many Garys this visit has had, counting one on his way. */
+  garys = 1;
+  /** told: this Gary has heard them. anyone: some Gary has. */
   five: SealedFive | null = null;
   heard: HeardWord[] = []; garyNotes: string[] = [];
-  tellings = 0; busy = false; over = false; watchers = 0; lastSeen: number; pitched: Pitch | null = null; needed: string | null = null;
+  told = false; anyone = false; busy = false; over = false; watchers = 0; lastSeen: number; pitched: Pitch | null = null; needed: string | null = null;
   constructor(visitor: string, lane: Lane, now: number) { this.visitor = visitor; this.lane = lane; this.startedAt = this.lastSeen = now; }
 }
 
@@ -78,17 +81,17 @@ export class Visits {
   async #fetch(v: Visit) {
     v.startedAt = v.lastSeen = this.#now();
     v.feed.push({ type: "fetching" });
-    try { await this.#pair(v, true); }
+    try { await this.#pair(v); }
     catch (e) { this.#broke(v, e, "The computer didn't arrive. Try again."); await this.end(v.id); return; }
     if (v.over) return this.#clear(v);
     v.feed.push({ type: "arrived", asset: assetOf(v.gary!.name), gary: v.gary!.name, linda: v.linda!.name, copiedAt: v.gary!.copiedAt, tookMs: v.gary!.tookMs, waitedMs: v.gary!.waitedMs ?? 0 });
     await this.#maybeStart(v);
   }
 
-  /** A Gary and a Linda, or just a Linda when the same Gary is told again. */
-  async #pair(v: Visit, both: boolean) {
-    const tag = randomBytes(3).toString("hex");
-    const made = await Promise.allSettled([both ? this.#o.fleet.copy("gary", `${COPY_PREFIX}${tag}-gary`) : Promise.resolve(v.gary!), this.#o.fleet.copy("linda", `${COPY_PREFIX}${tag}-linda`)]);
+  /** A Gary and a Linda. He's the one already waiting, if there is one. */
+  async #pair(v: Visit) {
+    const tag = randomBytes(3).toString("hex"), waiting = async () => { await v.coming; const c = v.next; if (c) { v.gary = c; v.next = null; } return c; };
+    const made = await Promise.allSettled([waiting().then((c) => c ?? this.#o.fleet.copy("gary", `${COPY_PREFIX}${tag}-gary`)), this.#o.fleet.copy("linda", `${COPY_PREFIX}${tag}-linda`)]);
     const [g, l] = made;
     if (g.status === "fulfilled") v.gary = g.value;
     if (l.status === "fulfilled") v.linda = l.value;
@@ -107,7 +110,7 @@ export class Visits {
   pitch(visitId: string, p: Pitch) {
     const v = this.get(visitId);
     if (v.busy) throw new Refused(409, "He's still listening.");
-    if (v.tellings) throw new Refused(409, "He's already heard you.");
+    if (v.told) throw new Refused(409, "He's already heard you.");
     v.pitched = this.#fit(p); void this.#maybeStart(v);
   }
   #fit(p: Pitch): Pitch {
@@ -134,10 +137,10 @@ export class Visits {
       const res = await this.#send(v.linda, "/five", { code, people });
       if (!res.ok) throw new Error(`Linda refused the five: ${res.status}`);
       v.feed.push({ type: "sealed", people });
-      v.tellings++;
+      v.told = v.anyone = true;
       const rang = await this.#listen(v, pitch, code);
       if (rang) await this.#wait(v);
-    } catch (e) { this.#broke(v, e, "Something went wrong with the computers. Your words are gone too, so try again."); }
+    } catch (e) { this.#broke(v, e, "Something went wrong with the computers. Nobody kept what you said. Tell him again."); }
     finally { v.busy = false; v.lastSeen = this.#now(); if (v.linda) await this.#destroy(v, "linda"); if (v.over) await this.#clear(v); }
   }
 
@@ -166,50 +169,39 @@ export class Visits {
     let choices: Choice[] | null = null;
     for await (const e of readLines<LindaEvent>(res)) {
       if (e.type === "choice") v.feed.push({ type: "choice", index: e.index, sent: e.choice.sent, line: e.choice.line });
+      if (e.type === "said") v.feed.push(e);
       if (e.type === "done") choices = e.choices;
       if (e.type === "problem") throw new Error(e.message);
     }
     if (!choices) throw new Error("Linda never decided");
     // Only here, on the porter, do her choices meet the sealed answer.
     v.feed.push({ type: "result", verdict: tally(choices, v.five!.yours), yours: v.five!.yours, people: v.five!.people, leftOut: v.garyNotes });
-    const coming = this.#fetchNext(v); this.#coming.add(coming); void coming.finally(() => this.#coming.delete(coming));
+    if (v.garys >= this.#L.garys || v.over) return;
+    v.garys++; const coming = (v.coming = this.#fetchNext(v)); this.#coming.add(coming); void coming.finally(() => this.#coming.delete(coming));
   }
 
-  /** Tell the same Gary again. New Linda, new code, same five people, so the two can be compared. */
-  async again(visitId: string, p: Pitch) {
-    const v = this.#ready(visitId);
-    if (v.tellings >= 2) throw new Refused(429, "He's heard it twice. Get a new Gary.");
-    await this.#retell(v, p, false);
-  }
-  /** Tell the next Gary, who has never heard it. The last one is destroyed first. */
-  async fresh(visitId: string, p: Pitch) {
-    const v = this.#ready(visitId);
-    if (!v.next) throw new Refused(409, v.nextAsked && v.tellings === 0 ? "He's still on his way." : "There's no other Gary waiting. Start again to get one.");
-    await this.#retell(v, p, true);
-  }
-  #ready(visitId: string): Visit {
+  /** Tell a Gary who has never heard it. The last one is destroyed first. The five people stay, so the two can be compared. */
+  fresh(visitId: string, p: Pitch) {
     const v = this.get(visitId);
     if (v.busy) throw new Refused(409, "He's still listening.");
-    if (!v.gary || !v.five) throw new Refused(409, "He hasn't heard you once yet.");
-    return v;
+    if (!v.told || !v.five) throw new Refused(409, "He hasn't heard you once yet.");
+    if (!v.next && !v.coming) throw new Refused(409, "That's all the Garys for one visit. Start again to get another.");
+    void this.#retell(v, this.#fit(p));
   }
-  async #retell(v: Visit, p: Pitch, swap: boolean) {
-    p = this.#fit(p);
+  async #retell(v: Visit, p: Pitch) {
     v.busy = true;
     try {
       v.feed.push({ type: "fetching" });
-      if (swap) { const next = v.next!; v.next = null; await this.#destroy(v, "gary"); v.gary = next; v.tellings = 0; }
-      if (!v.linda) await this.#pair(v, false);
+      if (v.gary) await this.#destroy(v, "gary");
+      await this.#pair(v); v.coming = null; v.told = false;
       v.feed.push({ type: "arrived", asset: assetOf(v.gary!.name), gary: v.gary!.name, linda: v.linda!.name, copiedAt: v.gary!.copiedAt, tookMs: v.gary!.tookMs, waitedMs: v.gary!.waitedMs ?? 0 });
-    } catch (e) { this.#broke(v, e, "Linda's computer didn't arrive. Try again."); return; }
+    } catch (e) { this.#broke(v, e, "The computer didn't arrive. Try again."); return; }
     finally { v.busy = false; if (v.over) await this.#clear(v); }
     if (v.over) return;
     v.pitched = p; void this.#maybeStart(v);
   }
-  /** Copied as the result appears. If it fails, they can still start again. */
+  /** Copied as the result appears. If it fails, another is copied when they ask for him. */
   async #fetchNext(v: Visit) {
-    if (v.nextAsked || v.over) return;
-    v.nextAsked = true;
     try {
       const c = await this.#o.fleet.copy("gary", `${COPY_PREFIX}${randomBytes(3).toString("hex")}-gary`);
       v.next = c;
@@ -220,6 +212,8 @@ export class Visits {
 
   async end(visitId: string) { const v = this.#visits.get(visitId); if (!v || v.over) return; v.over = true; if (!v.busy) await this.#clear(v); }
   async #clear(v: Visit) {
+    // They thought about it for too long, or changed their mind. Nobody was heard, so it isn't one of their three.
+    if (!v.anyone) this.#forgive(v);
     for (const who of ["linda", "gary", "next"] as const) if (v[who]) await this.#destroy(v, who);
     v.heard = []; v.garyNotes = []; v.pitched = null; v.needed = null; v.five = null;
     this.#visits.delete(v.id); v.feed.close(); this.#next();
@@ -240,7 +234,7 @@ export class Visits {
   async sweep() {
     const now = this.#now();
     for (const v of [...this.#visits.values()]) {
-      const quiet = !v.busy && v.watchers === 0 && now - v.lastSeen > Math.min(this.#L.idleMs, 20_000);
+      const quiet = !v.busy && v.watchers === 0 && now - v.lastSeen > this.#L.quietMs;
       const idle = !v.busy && now - v.lastSeen > this.#L.idleMs && v.gary !== null;
       if (quiet || idle || now - v.startedAt > this.#L.copyMaxMs) { v.over = true; if (!v.busy || now - v.startedAt > this.#L.copyMaxMs) await this.#clear(v); }
     }

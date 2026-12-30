@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { ASK } from "../../packages/mind/linda.ts";
 import { lexicalSearch, sealFive } from "../../packages/mind/neighbours.ts";
 import { loadPeople } from "../../packages/mind/people.ts";
 import type { VisitEvent } from "../../packages/shared/messages.ts";
@@ -36,6 +37,13 @@ test("someone who speaks is heard, and Gary's voicemail comes with his voice", a
   assert.ok(heard?.type === "heard" && heard.words.map((w) => w.text).join(" ") === PLUMBER); assert.ok(vm?.type === "voicemail" && vm.audio === Buffer.from([1, 2, 3, 4]).toString("base64"));
   const order = seen.map((e) => e.type); assert.ok(order.indexOf("thinking") > order.lastIndexOf("phrase") && order.indexOf("ringing") > order.indexOf("thinking") && order.indexOf("voicemail") > order.indexOf("ringing"), "he thinks, then rings, then talks"); assert.deepEqual(vm.missed, []);
   assert.equal(seen.at(-1)!.type, "result"); assert.equal(dg.listens, 2, "Gary listened to them, and Linda listened to Gary");
+});
+test("his wife rings back aloud before the answer is shown, and asks if she couldn't tell", async () => {
+  const seen = await say(PLUMBER), back = seen.find((e) => e.type === "said"), end = seen.at(-1)!;
+  assert.ok(back?.type === "said" && end.type === "result" && back.line === end.verdict.line && back.audio === Buffer.from([1, 2, 3, 4]).toString("base64")); assert.ok(seen.indexOf(back) < seen.indexOf(end));
+  // Her question is always the same, so it was recorded once and checked.
+  const lost = (await say("We leverage synergistic paradigms for stakeholders.")).find((e) => e.type === "said"); assert.ok(lost?.type === "said" && lost.line === ASK && lost.audio === (await readFile(new URL("../linda/ask.mp3", import.meta.url))).toString("base64"));
+  const mute = (await say(PLUMBER, true)).find((e) => e.type === "said"); assert.ok(mute?.type === "said" && mute.audio === null && mute.line.length > 5, "without a voice there are still her words");
 });
 test("if he loses his voice, the words still reach Linda", async () => { const seen = await say(PLUMBER, true), vm = seen.find((e) => e.type === "voicemail"); assert.ok(vm?.type === "voicemail" && vm.audio === null && vm.text.length > 10); assert.equal(seen.at(-1)!.type, "result"); });
 test("a spoken threat is turned away, and so is silence", async () => {

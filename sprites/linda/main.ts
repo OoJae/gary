@@ -1,13 +1,14 @@
 /** The service on Linda's computer. Exactly two things may arrive: five people, then one voicemail. */
 import { timingSafeEqual } from "node:crypto";
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import type { Person } from "../../packages/shared/types.ts";
 import { LIMITS } from "../../packages/shared/limits.ts";
 import type { FiveRequest, LindaEvent, VoicemailRequest } from "../../packages/shared/messages.ts";
-import { lindaChooses } from "../../packages/mind/linda.ts";
+import { ASK, lindaChooses, tally } from "../../packages/mind/linda.ts";
 import { Feed, Refused, readJson, serve } from "../common/server.ts";
 import { isCopy, myName } from "../common/self.ts";
-import { listen } from "../common/voice.ts";
+import { connector } from "../common/gateway.ts";
+import { listen, speak } from "../common/voice.ts";
 import { mind } from "../common/mind.ts";
 
 const name = myName();
@@ -24,6 +25,9 @@ const feed = new Feed<LindaEvent>();
 const same = (a: string, b: string) => typeof b === "string" && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const copyOnly = () => { if (!isCopy(name)) throw new Refused(403, "this is the one Lindas are copied from. She doesn't take calls."); };
 
+/** Her question never changes, so it's one good recording. Everything else she says is new each time. */
+const aloud = async (line: string) => (line === ASK && (await connector("deepgram")) ? readFile(new URL("./ask.mp3", import.meta.url)) : speak(line, "linda"));
+
 async function decide(vm: VoicemailRequest, people: Person[]) {
   try {
     // She listens to it, like anyone would. If there's no sound, she reads the message.
@@ -35,6 +39,10 @@ async function decide(vm: VoicemailRequest, people: Person[]) {
     await writeFile(`${HOME}/voicemail.txt`, words + "\n");
     feed.push({ type: "listening", text: words });
     const choices = await lindaChooses(await model, words, people, { onChoice: (choice, index) => feed.push({ type: "choice", index, choice }) });
+    // She rings back with what she'd say. Nobody has told her who was right, so she can't give it away.
+    const { line } = tally(choices, "");
+    const voice = await Promise.race([aloud(line).catch((e) => { console.error(`[voice] ${(e as Error).message.slice(0, 120)}`); return null; }), new Promise<null>((r) => setTimeout(r, LIMITS.voiceMs, null))]);
+    feed.push({ type: "said", line, audio: voice?.toString("base64") ?? null });
     feed.push({ type: "done", choices });
   } catch (e) {
     console.error(`[linda] couldn't decide: ${(e as Error).message.slice(0, 200)}`);

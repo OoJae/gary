@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VisitEvent } from "../../packages/shared/messages.ts";
@@ -85,12 +85,28 @@ test("the office keeps your takes, publishes only what you choose, and hears mem
   });
   await t.test("a memo is told once, with who needs it from its name or from what you said before", async () => {
     await mkdir(join(account, "For Gary"), { recursive: true }); await writeFile(join(account, "For Gary", "New Recording 4.m4a"), Buffer.alloc(3000, 1)); await writeFile(join(account, "For Gary", "shopping.txt"), "milk");
-    assert.match((await (await post(`${mine.base}/api/office/check`)).json() as { note: string }).note, /who needs you first/);
-    assert.equal((await post(`${mine.base}/api/office/need`, { someone: "someone whose tap drips" })).status, 200); await writeFile(join(account, "For Gary", "whose sink is blocked.m4a"), Buffer.alloc(3000, 2));
+    const file = join(account, "For Gary", "who needs me.txt");
+    assert.match((await (await post(`${mine.base}/api/office/check`)).json() as { note: string }).note, /is waiting\. Finish the line in “who needs me\.txt” first/);
+    assert.match(await readFile(file, "utf8"), /^# Gary reads this[^]*\nSomeone \n$/, "one is left there to finish");
+    await writeFile(file, (await readFile(file, "utf8")).replace(/Someone \n$/, "Someone whose tap drips\r\n")); await writeFile(join(account, "For Gary", "whose sink is blocked.m4a"), Buffer.alloc(3000, 2));
     assert.deepEqual(await (await post(`${mine.base}/api/office/check`)).json(), { told: 2, note: "Told 2 Garys." });
     assert.deepEqual(await (await post(`${mine.base}/api/office/check`)).json(), { told: 0, note: "Nothing new." });
     const memos = ((await get(`${mine.base}/api/office`)).takes as Take[]).filter((x) => x.from === "memo"); assert.deepEqual(memos.map((m) => m.need).sort(), ["whose sink is blocked", "whose tap drips"]);
     const used = [...porter.visits.values()].slice(-2); assert.ok(used.every((v) => v.type === "audio/mp4" && v.left), "each visit is ended, so its computers go");
+  });
+  await t.test("the file in Box is what Gary goes by, until you throw it away", async () => {
+    const file = join(account, "For Gary", "who needs me.txt"), check = async () => (await (await post(`${mine.base}/api/office/check`)).json()) as { told: number; note: string }, office = () => get(`${mine.base}/api/office`);
+    assert.deepEqual([(await office()).need, (await office()).note], ["whose tap drips", { name: "who needs me.txt", ok: true }]);
+    assert.equal((await post(`${mine.base}/api/office/need`, { someone: "whose dog bites" })).status, 409, "there's only one place to change it");
+    await writeFile(file, "\uFEFF# a note to myself\n\nsomeone   whose dog bites\nand this is ignored\n"); assert.match((await check()).note, /^Gary has read “who needs me\.txt”\.$/); assert.equal((await office()).need, "whose dog bites");
+    // He'd rather wait than guess, but a memo that says it in its name still goes.
+    await writeFile(file, "# nothing yet\nSomeone\n"); await writeFile(join(account, "For Gary", "A New Recording 6.m4a"), Buffer.alloc(3000, 6)); await writeFile(join(account, "For Gary", "who can't sleep.m4a"), Buffer.alloc(3000, 7));
+    const half = await check(); assert.equal(half.told, 1); assert.match(half.note, /^Told 1 Gary\. A New Recording 6\.m4a is waiting/); assert.equal((await office()).note.ok, false);
+    await writeFile(file, `Someone ${"x".repeat(9000)}`); assert.match((await check()).note, /is waiting/);
+    await writeFile(file, "Someone who is lost"); assert.equal((await check()).told, 1); assert.equal((await office()).takes[0].need, "who is lost");
+    await rm(file); await check(); await check(); assert.ok(!(await readdir(join(account, "For Gary"))).includes("who needs me.txt"), "it isn't put back"); assert.deepEqual([(await office()).need, (await office()).note], ["who is lost", null]);
+    assert.equal((await post(`${mine.base}/api/office/need`, { someone: "someone whose tap drips" })).status, 200);
+    await writeFile(file, "Someone whose roof leaks"); await check();
   });
   await t.test("a silent memo says so and isn't tried forever", async () => {
     porter.quiet(true); await writeFile(join(account, "For Gary", "New Recording 5.m4a"), Buffer.alloc(3000, 3));
@@ -98,7 +114,7 @@ test("the office keeps your takes, publishes only what you choose, and hears mem
   });
   await t.test("it all survives a restart, and Box was never asked for anything it wouldn't do", async () => {
     const before = await get(`${mine.base}/api/office`); mine.child.kill("SIGKILL"); mine = await site({ ...env, WEB_HOME: mine.home }); const after = await get(`${mine.base}/api/office`);
-    assert.deepEqual([after.takes, after.need, after.memos], [before.takes, before.need, before.memos]);
+    assert.deepEqual([after.takes, after.need, after.note, after.memos], [before.takes, before.need, before.note, before.memos]);
     assert.ok(box.asked.every((a) => /^GET \/2\.0\/(folders|files)\/|^POST \/2\.0\/folders$|^POST \/upload\/files\/content$/.test(a)));
   });
 });

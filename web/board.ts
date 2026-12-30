@@ -1,4 +1,4 @@
-/** Linda's five people, and where her five picks land. */
+/** His wife's five people, and where her five picks land. */
 import type { Person } from "../packages/shared/types.ts";
 import { make } from "./desk.ts";
 

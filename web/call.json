@@ -1,0 +1,44 @@
+{
+ "from": "fresh2",
+ "id": "gp15-confusing",
+ "said": [
+  {
+   "text": "I'm a canine hydrotherapist. Underwater treadmill mainly,",
+   "lost": true
+  },
+  {
+   "text": " post-op ",
+   "lost": false
+  },
+  {
+   "text": "TPLOs",
+   "lost": true
+  },
+  {
+   "text": " and ",
+   "lost": false
+  },
+  {
+   "text": "FHOs",
+   "lost": true
+  },
+  {
+   "text": ", plus weight management for the ",
+   "lost": false
+  },
+  {
+   "text": "OA",
+   "lost": true
+  },
+  {
+   "text": " dogs, all on vet referral.",
+   "lost": false
+  }
+ ],
+ "told": "Met someone today who works with people after surgery, and helps dogs that are carrying too much weight. Vets send the animals to them. Used some words I didn't follow, mind.",
+ "line": "They work with people after surgery, so a knee that's never recovered sounds right up their street.",
+ "sent": "whose knee has never been right since the operation",
+ "meant": "whose Labrador had its leg operated on and still won't put it down",
+ "right": 1,
+ "picked": 4
+}

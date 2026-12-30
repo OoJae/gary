@@ -50,30 +50,34 @@ test("a Gary who's never met you: the last one is destroyed, the next hears it w
   const before = await until(v.feed, "next-ready"); while (v.busy) await new Promise((r) => setTimeout(r, 10));
   const first = v.gary!.name, next = v.next!.name; assert.notEqual(first, next);
   assert.throws(() => visits.pitch(v.id, SAY), /already heard/);
-  await visits.fresh(v.id, { kind: "text", text: "I mend boilers and I come on Saturdays." });
+  visits.fresh(v.id, { kind: "text", text: "I mend boilers and I come on Saturdays." });
   const all = await until(v.feed, "result", 2);
   assert.equal(v.gary!.name, next); assert.ok(!(await fleet.living()).some((c) => c.name === first));
   assert.doesNotMatch(await readFile(join(home, next, "notebook.txt"), "utf8"), /plumber/);
   const five = all.filter((e) => e.type === "sealed").map((e) => e.people.map((p) => p.id).sort()); assert.deepEqual(five[0], five[1]);
   assert.ok(all.slice(before.length).some((e) => e.type === "arrived" && e.gary === next));
-  while (v.busy) await new Promise((r) => setTimeout(r, 10));
-  await assert.rejects(visits.fresh(v.id, SAY), /no other Gary/);
+  // Asked for before he's here, the third one is waited for. There isn't a fourth.
+  while (v.busy) await new Promise((r) => setTimeout(r, 1));
+  visits.fresh(v.id, SAY); assert.throws(() => visits.fresh(v.id, SAY), /still listening/); await until(v.feed, "result", 3); while (v.busy) await new Promise((r) => setTimeout(r, 10));
+  assert.throws(() => visits.fresh(v.id, SAY), /all the Garys/);
+  const met = v.feed.past.flatMap((e) => (e.type === "arrived" ? [e.gary] : [])); assert.equal(new Set(met).size, 3, "a different one each time");
   await visits.closeAll(); assert.deepEqual(await fleet.living(), []);
 });
 
-test("telling the same Gary again: new Linda, same five people", async () => {
+test("she rings back before the answer is shown, and asks when she can't tell", async () => {
   const { visits, fleet } = await setup();
-  const v = visits.open("me"); visits.need(v.id, "whose boiler is broken"); visits.pitch(v.id, SAY);
-  await until(v.feed, "result"); while (v.busy) await new Promise((r) => setTimeout(r, 10));
-  assert.throws(() => visits.need(v.id, "who wants a cake"), /can't be changed/);
-  await visits.again(v.id, { kind: "text", text: "I mend boilers and I come on Saturdays." });
-  const all = await until(v.feed, "result", 2);
-  const five = all.filter((e) => e.type === "sealed").map((e) => e.people.map((p) => p.id).sort());
-  assert.deepEqual(five[0], five[1]);
-  const lindas = all.filter((e) => e.type === "destroyed").map((e) => e.asset); assert.equal(new Set(lindas).size, lindas.length);
-  while (v.busy) await new Promise((r) => setTimeout(r, 10));
-  await assert.rejects(visits.again(v.id, SAY), /twice/);
+  const v = visits.open("me"); visits.need(v.id, "whose boiler is broken"); visits.pitch(v.id, { kind: "text", text: "We leverage synergistic paradigms for omnichannel stakeholders." });
+  const seen = await until(v.feed, "result"), said = seen.at(-2)!, result = seen.at(-1)!; assert.ok(said.type === "said" && result.type === "result");
+  assert.equal(result.verdict.sent, null); assert.equal(said.line, "Ask them what they actually do, love, and who for."); assert.equal(said.line, result.verdict.line);
+  assert.equal(seen.filter((e) => e.type === "choice").length, 5);
   await visits.closeAll(); assert.deepEqual(await fleet.living(), []);
+});
+
+test("a Gary hears one stranger, once", async () => {
+  const { fleet } = await setup(), g = await fleet.copy("gary", "take-only-gary"), l = await fleet.copy("linda", "take-only-linda");
+  const tell = (code: string) => fetch(`${g.url}/hear`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "text", code, linda: l.url, text: SAY.text }) });
+  const first = await tell("0123456789abcdef0"); assert.equal(first.status, 200); await first.text(); assert.equal((await tell("another-code-entirely")).status, 409);
+  await fleet.destroy(g.name); await fleet.destroy(l.name);
 });
 
 test("busy: the rest queue, and the limits hold", async () => {
@@ -98,7 +102,10 @@ test("quiet and forgotten computers are swept up", async () => {
   const v = visits.open("me"); await until(v.feed, "arrived");
   await fleet.copy("gary", "take-orphan-gary");
   await visits.sweep(); assert.equal((await fleet.living()).length, 3, "nothing is swept too early");
-  now += 91_000; await visits.sweep();
+  now += 119_000; await visits.sweep(); assert.deepEqual((await fleet.living()).map((c) => c.name.split("-")[1] === "orphan"), [false, false], "a phone that's looking at something else gets two minutes. A copy nobody owns doesn't");
+  v.watchers = 1; now += 100_000; await visits.sweep(); assert.equal((await fleet.living()).length, 2, "an open page gets longer, to think");
+  visits.get(v.id); now += 239_000; await visits.sweep(); assert.equal((await fleet.living()).length, 2, "typing starts the clock again");
+  now += 2000; await visits.sweep();
   assert.deepEqual(await fleet.living(), []); assert.throws(() => visits.get(v.id), /over/);
 });
 

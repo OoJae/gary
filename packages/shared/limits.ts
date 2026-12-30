@@ -20,9 +20,15 @@ export const LIMITS = {
   phrasePauseMs: 380,
   /** Two phrases that give him nothing and he looks at lawnmowers. */
   boredAfter: 2,
-  /** Lifetimes. */
-  idleMs: 90_000,
-  copyMaxMs: 8 * 60_000,
+  /** Lifetimes. People take a while to find the words, so an open page is given time. Typing gives it more. */
+  idleMs: 4 * 60_000,
+  /** A phone stops listening when they go and look at their own website. */
+  quietMs: 2 * 60_000,
+  copyMaxMs: 12 * 60_000,
+  /** How many Garys one visit may meet, one after another. */
+  garys: 3,
+  /** How long his wife's voice gets to be ready. After that her words go without it. */
+  voiceMs: 4000,
   /** Crowd limits. */
   atOnce: 8,
   perHour: 40,

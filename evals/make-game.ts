@@ -1,9 +1,15 @@
-/** Turn recorded scoring runs into the front-page game. node evals/make-game.ts --name dev2 --rounds p1-confusing,p1-plain,o5 */
+/**
+ * Turn recorded scoring runs into the front page: the call you can play, and the game.
+ *   node evals/make-game.ts --name dev8 --rounds p8-confusing,p8-plain,o5
+ *   --call and --from pick the call. --missed is which phrases never reached her, from Gary.missed(). The voices are recorded separately, in web/call.
+ */
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
-const { values: o } = parseArgs({ options: { name: { type: "string", default: "dev2" }, rounds: { type: "string", default: "p1-confusing,p1-plain,o5" }, hero: { type: "string", default: "o1" }, about: { type: "string", default: "a plumber" } } });
-const rows = new Map(readFileSync(new URL(`./results/raw/${o.name}.jsonl`, import.meta.url), "utf8").trim().split("\n").map((l) => { const r = JSON.parse(l); return [r.id, r]; }));
+import { pieces } from "../packages/shared/strip.ts";
+const { values: o } = parseArgs({ options: { name: { type: "string", default: "dev8" }, rounds: { type: "string", default: "p8-confusing,p8-plain,o5" }, call: { type: "string", default: "gp15-confusing" }, from: { type: "string", default: "fresh2" }, missed: { type: "string", default: "0,1" } } });
+const read = (name: string) => new Map(readFileSync(new URL(`./results/raw/${name}.jsonl`, import.meta.url), "utf8").trim().split("\n").map((l) => { const r = JSON.parse(l); return [r.id, r]; }));
+const rows = read(o.name!);
 const ids = o.rounds!.split(",");
 const out = ids.map((id, i) => {
   const r = rows.get(id); if (!r) throw new Error(`${id} isn't in ${o.name}`);
@@ -16,6 +22,7 @@ const out = ids.map((id, i) => {
 });
 writeFileSync(new URL("../web/game.json", import.meta.url), JSON.stringify(out, null, 1) + "\n"); console.log(out.map((r) => `${r.id} ${r.right}/5 ${r.voicemail}`).join("\n"));
 
-// The front screen replays one recorded run, note for note.
-const h = rows.get(o.hero); if (!h) throw new Error(`${o.hero} isn't in ${o.name}`);
-writeFileSync(new URL("../web/hero.json", import.meta.url), JSON.stringify({ asset: "ASSET DEMO", copied: "A TEST RUN", caption: `A drawing of Gary’s screen, from a test run. He’s hearing about ${o.about}.`, lines: h.h.notes.map((n: { kind: string; text?: string; words?: string }) => (n.kind === "got" ? n.text : `${n.words} ???`)) }) + "\n");
+// The call on the first screen: one recorded run, with the parts that never reached her marked.
+const c = read(o.from!).get(o.call); if (!c) throw new Error(`${o.call} isn't in ${o.from}`);
+const who = (id: string | null) => c.five.people.find((p: { id: string }) => p.id === id)?.someone ?? "", v = c.h.verdict;
+writeFileSync(new URL("../web/call.json", import.meta.url), JSON.stringify({ from: o.from, id: o.call, said: pieces(c.h.phrases, c.h.notes, o.missed!.split(",").filter(Boolean).map(Number)), told: c.h.voicemail.text, line: v.line, sent: who(v.sent), meant: who(c.five.yours), right: v.right, picked: v.choices.filter((x: { sent: string | null }) => x.sent === v.sent).length }, null, 1) + "\n");
