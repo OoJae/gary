@@ -1,0 +1,11 @@
+node_modules/
+.env*
+*.log
+.DS_Store
+evals/results/raw/*
+!evals/results/raw/dev8.jsonl
+!evals/results/raw/fresh1.jsonl
+!evals/results/raw/fresh2.jsonl
+!evals/results/raw/fresh2-plain-prompt.jsonl
+dist/
+evals/private/

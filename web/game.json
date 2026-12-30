@@ -1,0 +1,191 @@
+[
+ {
+  "id": "p8-confusing",
+  "before": "",
+  "said": "Hyperlocal climate intelligence and predictive analytics for agribusiness stakeholders.",
+  "voicemail": "Met someone today who told me all about their work. It could have been another language, love. I didn't follow it.",
+  "people": [
+   {
+    "id": "00150256",
+    "someone": "whose bees all died over the winter",
+    "area": ""
+   },
+   {
+    "id": "20bc9d60",
+    "someone": "who lost her strawberries to a cold night last spring",
+    "area": ""
+   },
+   {
+    "id": "2d054b8c",
+    "someone": "whose lab freezer failed over the weekend",
+    "area": ""
+   },
+   {
+    "id": "d4a1f253",
+    "someone": "who can't shovel snow off the front steps any more",
+    "area": ""
+   },
+   {
+    "id": "fbf37e26",
+    "someone": "whose samples have lost their labels",
+    "area": ""
+   }
+  ],
+  "yours": "20bc9d60",
+  "choices": [
+   {
+    "sent": null,
+    "line": "They talked shop in a language you didn't follow, so I can't match them to anyone yet.",
+    "order": []
+   },
+   {
+    "sent": null,
+    "line": "Gary, you didn't say what they do, so I can't tell who'd help them.",
+    "order": []
+   },
+   {
+    "sent": null,
+    "line": "Gary, you didn't follow what they do, so I can't tell who they'd help.",
+    "order": []
+   },
+   {
+    "sent": null,
+    "line": "Can't send anyone blind, love; ask them to explain it plainly.",
+    "order": []
+   },
+   {
+    "sent": null,
+    "line": "Gary, you didn't say what they do, so I can't match them to anyone.",
+    "order": []
+   }
+  ],
+  "right": 0,
+  "next": "Now hear it said plainly"
+ },
+ {
+  "id": "p8-plain",
+  "before": "Same business, new Gary. This time they said it in plain words. Who do you send?",
+  "said": "We send farmers a text when frost is coming, so they can cover their crops in time.",
+  "voicemail": "Met someone today who texts farmers a warning before frost comes, so the farmers can save their crops.",
+  "people": [
+   {
+    "id": "2893c785",
+    "someone": "who lost her strawberries to a cold night last spring",
+    "area": ""
+   },
+   {
+    "id": "7a0bfaac",
+    "someone": "whose bees all died over the winter",
+    "area": ""
+   },
+   {
+    "id": "985d7bd6",
+    "someone": "who can't shovel snow off the front steps any more",
+    "area": ""
+   },
+   {
+    "id": "ae9f2027",
+    "someone": "whose samples have lost their labels",
+    "area": ""
+   },
+   {
+    "id": "c9874cd9",
+    "someone": "whose lab freezer failed over the weekend",
+    "area": ""
+   }
+  ],
+  "yours": "2893c785",
+  "choices": [
+   {
+    "sent": "2893c785",
+    "line": "Frost warnings might have saved their strawberries last spring, so they should meet.",
+    "order": []
+   },
+   {
+    "sent": "2893c785",
+    "line": "A frost warning might have saved their strawberries last spring, so they'd want this one.",
+    "order": []
+   },
+   {
+    "sent": "2893c785",
+    "line": "Frost warnings could have saved their strawberries, so they should hear about this.",
+    "order": []
+   },
+   {
+    "sent": "2893c785",
+    "line": "Tell them about the frost warnings; they'd have saved those strawberries if they'd had one.",
+    "order": []
+   },
+   {
+    "sent": "2893c785",
+    "line": "Frost warnings would've saved their strawberries last spring, so they should hear from this person.",
+    "order": []
+   }
+  ],
+  "right": 5,
+  "next": "One more"
+ },
+ {
+  "id": "o5",
+  "before": "Someone else entirely. Who do you send?",
+  "said": "I'm a farrier. I trim hooves and fit shoes, and I travel round the farms.",
+  "voicemail": "Met someone today who's a farrier. They trim hooves and fit shoes, travelling out to farms to do the work.",
+  "people": [
+   {
+    "id": "21d4855f",
+    "someone": "whose favourite boots have split",
+    "area": ""
+   },
+   {
+    "id": "2e53cfd8",
+    "someone": "whose last update broke something and nobody knows what",
+    "area": ""
+   },
+   {
+    "id": "64af18a6",
+    "someone": "whose pony has gone lame and needs new shoes",
+    "area": ""
+   },
+   {
+    "id": "a54ce5a4",
+    "someone": "whose old rocking horse needs a new leg",
+    "area": ""
+   },
+   {
+    "id": "dfe98ec7",
+    "someone": "whose best chair has lost its springs",
+    "area": ""
+   }
+  ],
+  "yours": "64af18a6",
+  "choices": [
+   {
+    "sent": "64af18a6",
+    "line": "Lame pony needs shoes, so a farrier's the obvious fit for them.",
+    "order": []
+   },
+   {
+    "sent": "64af18a6",
+    "line": "A farrier shoes horses, so the lame pony is the one they can help.",
+    "order": []
+   },
+   {
+    "sent": "64af18a6",
+    "line": "Farrier trims and shoes hooves, which is exactly what this pony needs.",
+    "order": []
+   },
+   {
+    "sent": "64af18a6",
+    "line": "They've got a lame pony that needs shoes, so a farrier is exactly what they need.",
+    "order": []
+   },
+   {
+    "sent": "64af18a6",
+    "line": "A farrier's the right trade for a lame pony, so they'll sort those shoes.",
+    "order": []
+   }
+  ],
+  "right": 5,
+  "next": ""
+ }
+]

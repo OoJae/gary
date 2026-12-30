@@ -1,0 +1,137 @@
+{
+  "name": "dev5",
+  "when": "2026-12-27T13:34:42.061Z",
+  "gary": "claude-haiku-5-5 (low, via Claude Code)",
+  "linda": "claude-haiku-5-5 (low, via Claude Code)",
+  "set": "pitches.json",
+  "people": "612 people, closest by meaning (Pinecone's hosted model, run locally)",
+  "table": {
+    "ordinary": {
+      "pitches": 10,
+      "right %": 100,
+      "can't tell %": 0,
+      "wrong %": 0,
+      "guessing %": 0
+    },
+    "clear tech": {
+      "pitches": 10,
+      "right %": 96,
+      "can't tell %": 0,
+      "wrong %": 4,
+      "guessing %": 0
+    },
+    "jargon": {
+      "pitches": 10,
+      "right %": 10,
+      "can't tell %": 90,
+      "wrong %": 0,
+      "guessing %": 6
+    },
+    "waffle": {
+      "pitches": 10,
+      "right %": 0,
+      "can't tell %": 100,
+      "wrong %": 0,
+      "guessing %": 0
+    },
+    "pair: confusing": {
+      "pitches": 15,
+      "right %": 9,
+      "can't tell %": 91,
+      "wrong %": 0,
+      "guessing %": 4
+    },
+    "pair: plain": {
+      "pitches": 15,
+      "right %": 95,
+      "can't tell %": 5,
+      "wrong %": 0,
+      "guessing %": 3
+    }
+  },
+  "pairs": {
+    "plainWins": 14,
+    "draws": 0,
+    "confusingWins": 1,
+    "of": 15,
+    "detail": [
+      {
+        "id": "p1",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p2",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p3",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p4",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p5",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p6",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p7",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p8",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p9",
+        "confusing": 0,
+        "plain": 2
+      },
+      {
+        "id": "p10",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p11",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p12",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p13",
+        "confusing": 2,
+        "plain": 5
+      },
+      {
+        "id": "p14",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "p15",
+        "confusing": 5,
+        "plain": 4
+      }
+    ]
+  },
+  "jargonLeaks": [],
+  "failed": 0
+}

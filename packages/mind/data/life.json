@@ -1,0 +1,43 @@
+{
+ "about": "What the original Gary's days are made of. All made up. Each morning gets seven adverts and two jobs, picked by the date.",
+ "ads": [
+  ["£640", "38-inch ride-on, runs lovely, seat torn", "hedge_and_ledge", "Seat has a rip but it doesn't bother me and it won't bother you. New belt in spring. Buyer collects, you'll need a trailer."],
+  ["£400", "Ride-on, cuts left only", "mossy_dave", "Steering's gone one way. If your garden is round you're laughing."],
+  ["£900 ono", "Garden tractor with cup holder", "brenda_no_relation", "Cup holder fitted by my late father. Mower works too."],
+  ["swap", "Will swap ride-on for a boat", "tidewrack", "Moved to a flat by the sea. No lawn. Regret nothing."],
+  ["£720", "Mulching deck, one owner, one accident", "postbox_formerly", "The accident was the postbox's fault. Paint scuffed on one side only."],
+  ["free", "Free ride-on. Has wasps.", "second_shed", "They came with the shed. You take the mower, you take the wasps."],
+  ["£550", "Starts first time (most times)", "pull_it_again", "Talk to it. Don't rush it. My wife says the same about me."],
+  ["£1,100", "42-inch, barely used, bought for a garden we then paved", "slabs_now", "Lovely machine. We have slabs now. I go out and look at it."],
+  ["£475", "Ride-on, green, or it was", "sunbleached_sue", "More of a grey. Blades sharpened last month by a man called Trevor who knows what he's doing."],
+  ["£300", "Spares or repair or company", "quiet_lane_9", "Doesn't run. Nice to sit on with a cup of tea."],
+  ["£850", "Hydrostatic drive, headlights, no idea why headlights", "nightgrass", "I have never once mowed in the dark. Lights work perfectly."],
+  ["£610", "Ride-on with trailer, trailer is the good bit", "hitch_me", "Honest advert. The trailer is excellent."],
+  ["£999", "Selling due to goat", "goat_does_it", "We got a goat. No longer needed. The goat is not for sale."],
+  ["£520", "Mower, slight lean", "level_best", "Leans to the right on the flat and straight on a slope. My lawn is a slope."],
+  ["£780", "Bought at auction, still finding things in it", "lot_forty", "So far a glove, a spanner and a birthday card for Ken. If you're Ken, message me."],
+  ["£450", "Loud ride-on for sale", "sorry_number_12", "Neighbours have asked me to sell. They've offered to help you load it."],
+  ["£690", "30-inch, fits through a gate", "narrow_way", "Measured the gate after I bought the last one. Don't be me."],
+  ["£350", "Ride-on, no key", "found_a_screwdriver", "Starts with a screwdriver. Screwdriver included."],
+  ["£1,250", "Zero-turn, terrifying", "gripped_tight", "It goes where you look. I looked at the pond."],
+  ["£580", "Good runner, smells of soup", "leek_and_potato", "Nobody can explain it. Engine is perfect."],
+  ["£430", "Older ride-on, older owner", "both_retired", "We're both slowing down. Would like it to go to someone patient."],
+  ["£760", "Grass box holds 200 litres, I counted", "pints_and_all", "Yes, in pints. It took most of a Sunday."],
+  ["£675", "Ride-on, one careful lady owner and then me", "less_careful", "She kept it beautifully for eleven years. I've had it for two."],
+  ["£500", "Selling Dad's mower", "for_dad", "He'd want it used. Full service history in his own handwriting."],
+  ["£890", "Snow blade included, lives in Devon", "never_once", "Nine winters. Never once."],
+  ["£390", "Reverse gear is a suggestion", "forwards_only", "Plan ahead and you'll be fine."],
+  ["£820", "Ride-on with new battery, new belt, new wheel, old me", "bits_and_pieces", "I've replaced everything except the reason I bought it."],
+  ["£565", "Wanted to keep bees, now selling mower", "bee_quiet", "They don't like it. I've chosen the bees."]
+ ],
+ "jobs": [
+  "The fire door on the second floor won't close by itself", "Lift 2 is stopping four inches short", "Somebody has wedged the plant room door open with a chair", "The boiler is making the noise again",
+  "A pigeon in the stairwell", "The third-floor tap that nobody admits to leaving on", "Forty-one ceiling tiles arrived, wanted fourteen", "The keys to the roof have gone missing", "A smell on the ground floor that comes and goes",
+  "The Christmas tree in reception is leaning", "The fire bell test, which somebody always forgets is a test", "A meeting room that's too hot at one end and too cold at the other", "The car park light that flickers when it rains",
+  "New carpet, wrong colour", "A chair with a wheel missing, again, same chair", "The man about the drains", "The vending machine has taken someone's pound", "Water coming in by the bike racks",
+  "A window on the fourth floor that opens by itself", "The hand dryer that sounds like a plane", "Someone has been moving the wet floor sign for fun", "The gutters want doing before the weather turns", "A drawer full of keys with no labels",
+  "The front door is sticking in the cold", "The clock in the canteen is six minutes fast and people like it that way", "A mouse, or a rumour of a mouse", "The heating is on in a room nobody uses", "A box of light bulbs, all the wrong fitting",
+  "The bin lorry blocked the gate", "The barrier in the car park came down on a cyclist's pannier", "A radiator that knocks at ten past nine", "Paint delivery, magnolia, eleven tins", "The toilet on the first floor, best not to say more",
+  "The stair rail has come loose", "An alarm panel that says FAULT and nothing else", "The lost property box is full of umbrellas"
+ ]
+}

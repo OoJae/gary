@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gary Has Never Heard This</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Tell an AI stranger what you do. He rings his wife. See who she sends you.">
+<meta name="theme-color" content="#b9c9ba">
+<link rel="preload" href="/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<main id="main">
+<div id="front">
+  <section class="hero">
+    <div class="say">
+      <h1>Gary has never met you.</h1>
+      <p class="lead">He’s an AI stranger on a computer copied for one visitor: you. Tell him what you do in ten seconds. He’ll ring his wife Linda, and you’ll see who she sends you.</p>
+      <div class="row">
+        <button class="go" id="start" type="button">Tell Gary what you do</button>
+        <a class="quiet" href="#play">Try being Linda first</a>
+      </div>
+      <p class="problem" id="front-problem" role="alert" hidden></p>
+    </div>
+    <figure class="monitor">
+      <div class="desk" id="hero-desk" role="img" aria-label="Gary's computer: a notebook on the left, a second-hand mower forum on the right"></div>
+      <figcaption id="hero-caption"></figcaption>
+    </figure>
+  </section>
+
+  <section class="mine" id="mine" hidden aria-labelledby="mine-title"><div class="wide">
+    <h2 id="mine-title"></h2>
+    <p class="intro" id="mine-intro"></p>
+    <p class="never" id="mine-never" hidden></p>
+    <div class="memo" id="memo" hidden>
+      <div><h3>From your phone</h3><p id="memo-how"></p></div>
+      <form id="memo-form">
+        <label for="memo-need">Who needs you, when you send a memo?</label>
+        <div class="someone"><span>Someone</span><input id="memo-need" maxlength="160" placeholder="whose boiler has packed up" autocomplete="off"></div>
+        <div class="row"><button class="go small">Save</button><button class="quiet" type="button" id="memo-check" hidden>Look for memos now</button><span id="memo-note" role="status"></span></div>
+      </form>
+    </div>
+    <form class="find" id="mine-find" role="search" hidden><label for="find">Look through your takes</label><input id="find" type="search" placeholder="A word you said, or one he wrote" autocomplete="off"><span id="find-note" role="status"></span></form>
+    <ol id="mine-list" class="take-list"></ol>
+  </div></section>
+
+  <section class="play" id="play" aria-labelledby="play-title">
+    <div class="wide">
+      <h2 id="play-title">You’re Linda. Who do you send?</h2>
+      <p class="intro" id="play-intro">Gary met someone at work today and left you this voicemail. You know five people who need help. Pick the one this stranger can help.</p>
+      <blockquote class="slip" id="play-slip"></blockquote>
+      <div id="play-board"></div>
+      <p class="small counted">We count everyone’s first guess, without names.</p>
+      <div id="play-after" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="why" aria-labelledby="why-title">
+    <div class="wide two">
+      <div>
+        <h2 id="why-title">You only get one first hearing.</h2>
+        <p>Tell a friend what you do and they’ll nod. They’ve heard it before. The person you need to practise on is someone who hasn’t, and you use them up in ten seconds.</p>
+        <p>So every Gary is a new computer, copied from one that has never met anyone. What he knows about you is a file called <b>notebook.txt</b>. When you’ve finished, the computer is destroyed and the file goes with it.</p>
+      </div>
+      <div class="books">
+        <div class="book"><h3>The Gary you told</h3><p>Fixes leaking pipes<br>and broken boilers<br>Comes out at weekends</p></div>
+        <div class="book"><h3>The next Gary</h3><p></p></div>
+      </div>
+    </div>
+    <div class="wide two original" id="original" hidden>
+      <div class="diary"><h3>Gary’s own notebook</h3><ol id="diary"></ol></div>
+      <div>
+        <h2 id="original-title">One Gary isn’t a copy.</h2>
+        <p id="life">He has his own computer, and nobody can ring it. It wakes him once a morning. He does his rounds, reads about mowers, writes it down and goes back to sleep. He keeps every page.</p>
+        <p id="life-yours">Your Gary starts from his latest morning: the same note on his screen, the same adverts, and no idea who you are.</p>
+        <div id="once" hidden><p id="once-when"></p><blockquote class="slip" id="once-slip"></blockquote><p id="once-sent"></p><p class="small">This is a record, not proof. Any computer can be put back to how it was the day before.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="takes" id="takes" hidden aria-labelledby="takes-title"><div class="wide"><h2 id="takes-title"></h2><p class="intro" id="takes-intro"></p><ol id="takes-list" class="take-list"></ol></div></section>
+
+  <section class="notice" aria-labelledby="notice-title">
+    <div class="wide">
+      <h2 id="notice-title">What’s real and what isn’t</h2>
+      <div class="sheets">
+        <div><h3>The people</h3><p>Gary and Linda are made up, and so are the people Linda knows. Gary is AI playing a tired facilities manager.</p></div>
+        <div><h3>The computers</h3><p>Real. Your Gary and your Linda each get their own, on Fly.io. A few are copied a little early so you don’t have to wait. Nobody else ever meets yours, and you can see when it was made and when it was destroyed.</p></div>
+        <div><h3>The hearing</h3><p>Gary hears a few words at a time. Words a stranger wouldn’t know are blanked out before they reach him, so he can’t bluff.</p></div>
+        <div><h3>The score</h3><p>You say who needs you first. Linda gets five people and one voicemail, and is never told which one is yours. She picks five times, in a new order each time.</p></div>
+      </div>
+      <p class="privacy" data-privacy></p>
+    </div>
+  </section>
+</div>
+
+<div id="visit" hidden>
+  <div class="office"><div class="stage">
+    <figure class="monitor small" id="visit-monitor">
+      <div class="desk" id="visit-desk" role="img" aria-label="Gary's screen"></div>
+      <figcaption id="visit-caption"></figcaption>
+    </figure>
+
+    <div class="panel">
+      <p class="status" id="status" role="status"></p>
+
+      <form data-stage="pitch" id="pitch-form">
+        <h2 tabindex="-1">What do you do?</h2>
+        <p>Say it like you’d say it to a stranger by the coffee machine.</p>
+        <div id="mic" hidden>
+          <button class="go mic" id="mic-button" type="button">Speak for 10 seconds</button>
+          <p class="or">or type it</p>
+        </div>
+        <label for="pitch" class="hide">What you do</label>
+        <textarea id="pitch" rows="3" maxlength="400" placeholder="I’m a…" autocomplete="off"></textarea>
+        <div class="row"><button class="go" id="pitch-send">Tell him</button><span class="count" id="pitch-count"></span></div>
+        <p class="privacy" data-privacy></p>
+      </form>
+
+      <form data-stage="need" id="need-form" hidden>
+        <h2 tabindex="-1">Who needs you?</h2>
+        <p>One person you could really help. Linda will have them on her list, with four others. She won’t know which is yours.</p>
+        <label for="need" class="someone"><span>Someone</span> <textarea id="need" rows="2" maxlength="160" placeholder="whose boiler has packed up" autocomplete="off"></textarea></label>
+        <div class="row"><button class="go">That’s who</button></div>
+      </form>
+
+      <div data-stage="wait" hidden>
+        <h2 tabindex="-1" id="wait-title">Fetching a Gary who has never met you</h2>
+        <p class="clock" id="clock">0.0 s</p>
+        <p id="wait-text">His computer is on its way. So is Linda’s.</p>
+      </div>
+
+      <div data-stage="listen" hidden>
+        <h2 tabindex="-1" id="listen-title">He’s listening</h2>
+        <ol class="heard" id="heard"></ol>
+      </div>
+    </div>
+  </div></div>
+
+  <section class="call" id="call" hidden>
+    <div class="wide">
+      <h2 tabindex="-1" id="call-title">He’s ringing Linda</h2>
+      <button class="quiet" id="sound" type="button" hidden>Turn the sound off</button>
+      <blockquote class="slip" id="slip"></blockquote>
+      <div id="board"></div>
+      <div id="result" hidden></div>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer><div class="wide">
+  <p>Made for Fly.io Hack-mas, December 2026.</p>
+  <p class="destroyed" id="destroyed"></p>
+</div></footer>
+<script type="module" src="/app.ts"></script>
+</body>
+</html>

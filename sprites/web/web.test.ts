@@ -1,0 +1,75 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { WebSocket, WebSocketServer } from "ws";
+
+const VISIT = "0123456789abcdef";
+/** A porter and a screen that greets the moment it's opened, like a real one. */
+async function setup() {
+  const screen = new WebSocketServer({ port: 0, host: "127.0.0.1", handleProtocols: () => "binary" }), heard: string[] = [];
+  screen.on("connection", (ws) => { ws.send(Buffer.from("RFB 003.008\n")); ws.on("message", (d) => { heard.push(d.toString()); ws.send(d); }); });
+  await new Promise((r) => screen.once("listening", r));
+  const asked: Array<{ path: string; body: string }> = [];
+  const porter = createServer(async (req, res) => {
+    let body = ""; for await (const c of req) body += c; asked.push({ path: req.url!, body });
+    const reply = req.url === `/visits/${VISIT}/screens` ? { gary: `ws://127.0.0.1:${(screen.address() as { port: number }).port}/`, linda: null } : req.url === "/visits" ? { id: VISIT } : { working: 0, queued: 0 };
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(reply));
+  });
+  await new Promise<void>((r) => porter.listen(0, "127.0.0.1", r));
+  const home = await mkdtemp(join(tmpdir(), "web-")), port = 20_000 + Math.floor(Math.random() * 20_000);
+  await writeFile(join(home, "judge-links"), "box for-a-judge\nwatch another-key-here\n");
+  const web = spawn(process.execPath, [new URL("./main.ts", import.meta.url).pathname], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, PORT: String(port), WEB_HOME: home, PORTER_URL: `http://127.0.0.1:${(porter.address() as { port: number }).port}`, NODE_NO_WARNINGS: "1" } });
+  await new Promise<void>((r) => web.stdout.on("data", (d) => { if (String(d).includes("open")) r(); }));
+  return { base: `http://127.0.0.1:${port}`, ws: `ws://127.0.0.1:${port}`, home, asked, heard, stop: async () => { web.kill("SIGKILL"); for (const c of screen.clients) c.terminate(); screen.close(); porter.closeAllConnections(); porter.close(); } };
+}
+
+test("the page's server: files, limits, guesses, judges, and the screen", async (t) => {
+  const s = await setup(); t.after(s.stop);
+  await t.test("the page and its parts are served, and nothing else is", async () => {
+    for (const p of ["/", "/app.ts", "/style.css", "/game.json", "/fonts/overpass.woff2", "/screen-viewer/core/rfb.js"]) assert.equal((await fetch(s.base + p)).status, 200, p);
+    assert.match((await fetch(`${s.base}/app.ts`)).headers.get("content-type")!, /javascript/);
+    for (const p of ["/package.json", "/../package.json", "/%2e%2e/package.json", "/sprites/web/main.ts"]) assert.equal((await fetch(s.base + p)).status, 404, p);
+  });
+  await t.test("every file the pages ask for is really there", async () => {
+    const seen = new Set<string>(), look = async (path: string, from: string) => {
+      if (seen.has(path)) return; seen.add(path); const r = await fetch(s.base + path); assert.equal(r.status, 200, `${from} asks for ${path}`); const type = r.headers.get("content-type")!, text = await r.text();
+      const asks = /html/.test(type) ? [...text.matchAll(/(?:src|href)="(\/[^"#]*)"/g)] : /css/.test(type) ? [...text.matchAll(/url\((\/[^)]+)\)/g)] : /javascript/.test(type) ? [...text.matchAll(/\b(?:from\s*|import\s*\(?\s*)["']([./][^"']+)["']/g)] : [];
+      for (const [, a] of asks) await look(new URL(a!, s.base + path).pathname, path);
+    };
+    await look("/", "a visitor"); await look("/listen", "a listener"); assert.ok(seen.has("/takes.ts") && seen.has("/listen.ts") && seen.size > 12, [...seen].join(" "));
+    const { default: items } = (await import("./listening.json", { with: { type: "json" } })) as { default: Array<{ sound: string }> }; for (const x of items) assert.equal((await fetch(`${s.base}/listen/${x.sound}.mp3`)).status, 200);
+  });
+  await t.test("asking for the headers alone works too", async () => {
+    const r = await fetch(s.base, { method: "HEAD" }); assert.equal(r.status, 200); assert.match(r.headers.get("content-type")!, /html/); assert.equal(await r.text(), ""); assert.equal((await fetch(`${s.base}/package.json`, { method: "HEAD" })).status, 404);
+  });
+  await t.test("ten seconds of sound gets through, and an hour of it doesn't", async () => {
+    const send = (n: number) => fetch(`${s.base}/api/visit/${VISIT}/pitch`, { method: "POST", headers: { "content-type": "audio/webm" }, body: new Uint8Array(n) });
+    assert.equal((await send(200_000)).status, 200); const before = s.asked.length; assert.equal((await send(600_000)).status, 413); assert.equal(s.asked.length, before, "the porter never sees it");
+  });
+  await t.test("another site can't start visits", async () => {
+    assert.equal((await fetch(`${s.base}/api/visit`, { method: "POST", headers: { origin: "https://elsewhere.example" } })).status, 403);
+    assert.equal((await fetch(`${s.base}/api/visit`, { method: "POST", headers: { origin: s.base } })).status, 200);
+  });
+  await t.test("only a real judge's link gets the judges' lane", async () => {
+    for (const [key, lane] of [["for-a-judge", "judge"], ["guess-again", "public"], ["box", "public"], ["", "public"]] as const) { await fetch(`${s.base}/api/visit`, { method: "POST", headers: { "x-invite": key } }); assert.equal(JSON.parse(s.asked.at(-1)!.body).lane, lane); }
+  });
+  await t.test("a first guess counts once, and says nothing about who made it", async () => {
+    const [round] = JSON.parse(await (await fetch(`${s.base}/game.json`)).text()); const guess = (pick: string) => fetch(`${s.base}/api/guess`, { method: "POST", body: JSON.stringify({ round: round.id, pick }) });
+    await guess(round.yours); const again = await (await guess("nobody")).json(); assert.deepEqual(again, { [round.yours]: 1 });
+    assert.equal((await guess("someone-else")).status, 400);
+    assert.deepEqual(Object.keys(JSON.parse((await readFile(join(s.home, "guesses.jsonl"), "utf8")).trim())), ["round", "pick", "day"]);
+  });
+  await t.test("the screen's first words always arrive", async () => {
+    for (let i = 0; i < 25; i++) {
+      const ws = new WebSocket(`${s.ws}/api/visit/${VISIT}/screen/gary`, ["binary"], { origin: s.base });
+      const first = await new Promise<string>((r, no) => { ws.once("message", (d) => r(d.toString())); ws.once("error", no); setTimeout(() => no(new Error("silence")), 2000).unref(); });
+      assert.equal(first, "RFB 003.008\n"); ws.close();
+    }
+    for (const [path, origin] of [[`/api/visit/${VISIT}/screen/linda`, s.base], [`/api/visit/${VISIT}/screen/gary`, "https://elsewhere.example"], ["/api/visit/nope/screen/gary", s.base]] as const)
+      await assert.rejects(new Promise((r, no) => { const ws = new WebSocket(s.ws + path, ["binary"], { origin }); ws.once("open", r); ws.once("error", no); }));
+  });
+});

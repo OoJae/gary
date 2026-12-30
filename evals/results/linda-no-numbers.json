@@ -1,0 +1,105 @@
+{
+  "about": "Linda alone, on voicemails saved from dev8 and fresh2, with real Claude on Fly, 30 December 2026. 'old' and 'numbers kept, new wording' had a numbered list. 'no numbers' is what runs now. These voicemails had been used before, so this is a check that nothing got worse, not a new unseen test.",
+  "old": {
+    "dev8": {
+      "right %": {
+        "clear tech": 90,
+        "jargon": 8,
+        "ordinary": 100,
+        "pair: confusing": 0,
+        "pair: plain": 99,
+        "waffle": 0
+      },
+      "pairs": {
+        "plainWins": 15,
+        "draws": 0,
+        "confusingWins": 0
+      }
+    },
+    "fresh2": {
+      "right %": {
+        "clear tech": 96,
+        "jargon": 36,
+        "ordinary": 90,
+        "pair: confusing": 49,
+        "pair: plain": 95,
+        "waffle": 14
+      },
+      "pairs": {
+        "plainWins": 11,
+        "draws": 9,
+        "confusingWins": 0
+      }
+    },
+    "lines": 750,
+    "linesPointingAtTheListOrAMadeUpFriend": 63
+  },
+  "numbers kept, new wording": {
+    "dev8": {
+      "right %": {
+        "clear tech": 92,
+        "jargon": 6,
+        "ordinary": 100,
+        "pair: confusing": 0,
+        "pair: plain": 100,
+        "waffle": 0
+      },
+      "pairs": {
+        "plainWins": 15,
+        "draws": 0,
+        "confusingWins": 0
+      }
+    },
+    "fresh2": {
+      "right %": {
+        "clear tech": 100,
+        "jargon": 32,
+        "ordinary": 90,
+        "pair: confusing": 47,
+        "pair: plain": 97,
+        "waffle": 16
+      },
+      "pairs": {
+        "plainWins": 11,
+        "draws": 9,
+        "confusingWins": 0
+      }
+    },
+    "lines": 750,
+    "linesPointingAtTheListOrAMadeUpFriend": 40
+  },
+  "no numbers": {
+    "dev8": {
+      "right %": {
+        "clear tech": 88,
+        "jargon": 10,
+        "ordinary": 100,
+        "pair: confusing": 0,
+        "pair: plain": 100,
+        "waffle": 0
+      },
+      "pairs": {
+        "plainWins": 15,
+        "draws": 0,
+        "confusingWins": 0
+      }
+    },
+    "fresh2": {
+      "right %": {
+        "clear tech": 100,
+        "jargon": 36,
+        "ordinary": 90,
+        "pair: confusing": 43,
+        "pair: plain": 94,
+        "waffle": 8
+      },
+      "pairs": {
+        "plainWins": 13,
+        "draws": 6,
+        "confusingWins": 1
+      }
+    },
+    "lines": 750,
+    "linesPointingAtTheListOrAMadeUpFriend": 1
+  }
+}

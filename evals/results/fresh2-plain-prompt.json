@@ -1,0 +1,51 @@
+{
+  "from": "fresh2",
+  "when": "2026-12-27T17:12:17.483Z",
+  "model": "claude-haiku-5-5 (low, via Claude Code)",
+  "prompt": "You are Gary, 54, a tired facilities manager who knows nothing about technology or business talk. You're hearing this stranger for the first time.\n\nA stranger tells you what they do. Leave your wife Linda a voicemail about them, starting \"Met someone today who\".\n- Under 35 words, in your own everyday words. No jargon, no brand names, no company names.\n- Only repeat what you could follow as a facilities manager. If you didn't follow it, say so. Don't guess.",
+  "table": {
+    "ordinary": {
+      "pitches": 10,
+      "one prompt, right %": 90,
+      "Gary, right %": 88,
+      "one prompt, used a word Gary's rule stops": 1
+    },
+    "clear tech": {
+      "pitches": 10,
+      "one prompt, right %": 100,
+      "Gary, right %": 98,
+      "one prompt, used a word Gary's rule stops": 2
+    },
+    "jargon": {
+      "pitches": 10,
+      "one prompt, right %": 92,
+      "Gary, right %": 38,
+      "one prompt, used a word Gary's rule stops": 1
+    },
+    "waffle": {
+      "pitches": 10,
+      "one prompt, right %": 40,
+      "Gary, right %": 18,
+      "one prompt, used a word Gary's rule stops": 2
+    },
+    "pair: confusing": {
+      "pitches": 20,
+      "one prompt, right %": 93,
+      "Gary, right %": 48,
+      "one prompt, used a word Gary's rule stops": 4
+    },
+    "pair: plain": {
+      "pitches": 20,
+      "one prompt, right %": 99,
+      "Gary, right %": 99,
+      "one prompt, used a word Gary's rule stops": 2
+    }
+  },
+  "pairs": {
+    "of": 20,
+    "plainWins": 4,
+    "draws": 15,
+    "confusingWins": 1
+  },
+  "failed": 0
+}

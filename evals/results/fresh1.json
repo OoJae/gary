@@ -1,0 +1,162 @@
+{
+  "name": "fresh1",
+  "when": "2026-12-27T14:00:10.624Z",
+  "gary": "claude-haiku-5-5 (low, via Claude Code)",
+  "linda": "claude-haiku-5-5 (low, via Claude Code)",
+  "set": "fresh.json",
+  "people": "612 people, closest by meaning (Pinecone's hosted model, run locally)",
+  "table": {
+    "ordinary": {
+      "pitches": 10,
+      "right %": 100,
+      "can't tell %": 0,
+      "wrong %": 0,
+      "guessing %": 4
+    },
+    "clear tech": {
+      "pitches": 10,
+      "right %": 100,
+      "can't tell %": 0,
+      "wrong %": 0,
+      "guessing %": 4
+    },
+    "jargon": {
+      "pitches": 10,
+      "right %": 38,
+      "can't tell %": 62,
+      "wrong %": 0,
+      "guessing %": 2
+    },
+    "waffle": {
+      "pitches": 10,
+      "right %": 12,
+      "can't tell %": 88,
+      "wrong %": 0,
+      "guessing %": 2
+    },
+    "pair: confusing": {
+      "pitches": 20,
+      "right %": 47,
+      "can't tell %": 53,
+      "wrong %": 0,
+      "guessing %": 0
+    },
+    "pair: plain": {
+      "pitches": 20,
+      "right %": 98,
+      "can't tell %": 2,
+      "wrong %": 0,
+      "guessing %": 2
+    }
+  },
+  "pairs": {
+    "plainWins": 12,
+    "draws": 7,
+    "confusingWins": 1,
+    "of": 20,
+    "detail": [
+      {
+        "id": "fp1",
+        "confusing": 4,
+        "plain": 5
+      },
+      {
+        "id": "fp2",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp3",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp4",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp5",
+        "confusing": 5,
+        "plain": 3
+      },
+      {
+        "id": "fp6",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp7",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp8",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp9",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp10",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp11",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp12",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp13",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp14",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp15",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp16",
+        "confusing": 3,
+        "plain": 5
+      },
+      {
+        "id": "fp17",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp18",
+        "confusing": 5,
+        "plain": 5
+      },
+      {
+        "id": "fp19",
+        "confusing": 0,
+        "plain": 5
+      },
+      {
+        "id": "fp20",
+        "confusing": 0,
+        "plain": 5
+      }
+    ]
+  },
+  "jargonLeaks": [],
+  "failed": 0
+}

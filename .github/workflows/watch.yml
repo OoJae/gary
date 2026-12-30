@@ -1,0 +1,26 @@
+# Every hour, one whole visit from outside Fly. GitHub emails whoever last changed this file when it fails.
+# Off until the repository has a variable GARY_URL (the site). With a secret GARY_INVITE as well (a judge's link key kept for
+# this), its visits skip the queue and don't count towards the public's limits.
+name: Is Gary in?
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: watch
+jobs:
+  visit:
+    if: vars.GARY_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Twice, a minute apart, before calling it broken.
+      - run: node deploy/watch.ts || (sleep 60 && node deploy/watch.ts)
+        env:
+          GARY_URL: ${{ vars.GARY_URL }}
+          GARY_INVITE: ${{ secrets.GARY_INVITE }}
