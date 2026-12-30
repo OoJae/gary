@@ -20,6 +20,7 @@ section,footer{padding:clamp(44px,6vw,88px) max(5vw,18px)}
 button{font:inherit;color:inherit;cursor:pointer}
 .go{background:var(--hi);color:#140a03;border:0;border-radius:6px;padding:15px 24px 12px;font-weight:800;font-size:19px;line-height:1.2;box-shadow:0 4px 0 #a33a02;min-height:50px}
 .go:hover{background:#ff6b1f}.go:active{transform:translateY(3px);box-shadow:0 1px 0 #a33a02}
+.go[aria-busy=true]{cursor:progress;animation:busy 1s ease-in-out infinite alternate}@keyframes busy{to{background:#c94a08}}
 .go:disabled{background:#c9cfc6;color:#59655d;box-shadow:none;cursor:default;transform:none}
 .quiet{background:none;border:0;padding:12px 0;min-height:44px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}

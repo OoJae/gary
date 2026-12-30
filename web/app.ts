@@ -58,10 +58,12 @@ async function open() {
   // A dropped line mends itself. If it can't, the visit is gone.
   es.onerror = () => { if (es.readyState === EventSource.CLOSED) then(ended); };
 }
+let starting = false;
 async function start(keep = false) {
-  stopCall(); hush(); $("front-problem").hidden = true;
+  if (starting) return; starting = true; $("start").ariaBusy = "true"; stopCall(); hush(); $("front-problem").hidden = true;
   try { await open(); }
   catch (e) { $("front").hidden = false; $("visit").hidden = true; $("front-problem").textContent = (e as Error).message; $("front-problem").hidden = false; scrollTo(0, 0); return; }
+  finally { starting = false; $("start").ariaBusy = null; }
   tellings = []; people = []; needSent = false; if (!keep) said = { pitch: "", need: status.office ? $<HTMLInputElement>("memo-need").value.trim() : "" };
   $("front").hidden = true; $("visit").hidden = false; $("destroyed").textContent = "";
   $<HTMLTextAreaElement>("need").value = said.need;
@@ -252,6 +254,8 @@ function off(why = "Gary can’t think straight today. That’s our fault, not y
 $("start").addEventListener("click", () => void start());
 tinsel($("visit-monitor")); tinsel($("machine")); mute($<HTMLButtonElement>("sound")); wakeOnTap(() => status.voice);
 firstCall(() => void start()); void game(() => void start());
+// On a slow line the page is readable before it works. A tap in that gap was kept, and it counts.
+const before = globalThis as unknown as { early?: EventListener; tapped?: HTMLButtonElement }; if (before.early) removeEventListener("click", before.early); if (before.tapped) { before.tapped.ariaBusy = null; before.tapped.click(); }
 void (async () => {
   try { status = { ...status, ...((await (await fetch("/api/status")).json()) as Partial<Status>) }; } catch { /* the front page and the game still work */ }
   const [day] = status.days ?? []; $("original").hidden = !day;

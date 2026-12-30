@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { appendFile, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { brotliCompressSync, constants as Z } from "node:zlib";
 import { WebSocket, WebSocketServer } from "ws";
 import { LIMITS } from "../../packages/shared/limits.ts";
 import { checkPublished, type Published } from "../../packages/shared/takes.ts";
@@ -33,7 +34,7 @@ async function judgeOf(key: string): Promise<string | null> {
 }
 
 const TYPES: Record<string, string> = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", json: "application/json", svg: "image/svg+xml", woff2: "font/woff2", png: "image/png", mp3: "audio/mpeg", webm: "video/webm", jpg: "image/jpeg" };
-const files = new Map<string, { body: Buffer; type: string }>();
+const files = new Map<string, { body: Buffer; type: string; small?: Buffer; tag?: string }>();
 async function shelve(from: URL, at: string, only?: string) {
   for (const name of only ? [only] : await readdir(from, { recursive: true })) {
     const ext = name.split(".").pop()!;
@@ -49,6 +50,17 @@ const NOVNC = new URL("../../node_modules/@novnc/novnc/", import.meta.url);
 for (const part of ["core/", "vendor/"]) await shelve(new URL(part, NOVNC), `/screen-viewer/${part}`);
 const FONTS = { "patrick-hand.woff2": "@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2", "overpass.woff2": "@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2", "overpass-mono.woff2": "@fontsource/overpass-mono/files/overpass-mono-latin-600-normal.woff2" };
 for (const [name, path] of Object.entries(FONTS)) files.set(`/fonts/${name}`, { body: await readFile(new URL(`../../node_modules/${path}`, import.meta.url)), type: TYPES.woff2! });
+
+// Pages name every script they'll need, so the browser asks for them all at once instead of finding them one inside another.
+const needs = (path: string, seen = new Set<string>()): Set<string> => { if (!seen.has(path)) { seen.add(path); for (const [, to] of (files.get(path)?.body.toString() ?? "").matchAll(/^import\s[^;]*?from\s*"([./][^"]+)"/gm)) needs(new URL(to!, `http://x${path}`).pathname, seen); } return seen; };
+/** The few words of script inside a page are allowed by their fingerprint, and no others are. */
+const inline = new Set<string>();
+for (const f of files.values()) if (f.type === TYPES.html) {
+  const html = f.body.toString(), [, main] = html.match(/<script type="module" src="([^"]+)"/) ?? [];
+  if (main) f.body = Buffer.from(html.replace("</head>", `${[...needs(main)].map((m) => `<link rel="modulepreload" href="${m}">`).join("\n")}\n</head>`));
+  for (const [, code] of html.matchAll(/<script>([^]*?)<\/script>/g)) inline.add(`'sha256-${createHash("sha256").update(code!).digest("base64")}'`);
+}
+for (const f of files.values()) { f.tag = `W/"${createHash("sha256").update(f.body).digest("base64url").slice(0, 16)}"`; if (/^text|json|svg/.test(f.type)) f.small = brotliCompressSync(f.body, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }); }
 
 /** First guesses in the front-page game: which round, which person. Never who guessed. */
 const rounds = new Map((JSON.parse(files.get("/game.json")?.body.toString() ?? "[]") as Array<{ id: string; people: Array<{ id: string }> }>).map((r) => [r.id, new Set(r.people.map((p) => p.id))]));
@@ -76,7 +88,7 @@ const listening = office ? null : await new Listening({
 }).open();
 
 const HEADERS = {
-  "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "content-security-policy": `default-src 'self'; script-src 'self' ${[...inline].join(" ")}; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "microphone=(self), camera=(), geolocation=()",
 };
 
@@ -103,9 +115,13 @@ function file(req: IncomingMessage, _m: RegExpMatchArray, res: ServerResponse, p
   const path = page ?? decodeURIComponent((req.url ?? "/").split("?")[0]!);
   const f = files.get(path === "/" ? "/index.html" : path);
   if (!f) throw new Refused(404, "nothing here");
+  const page_ = f.type === TYPES.html, how = { "content-type": f.type, "cache-control": /\.(woff2|mp3|jpg|png)$|^\/screen-viewer\//.test(path) ? "public, max-age=86400" : "no-cache", ...(f.tag && !page_ ? { etag: f.tag } : {}), ...HEADERS };
+  if (!page_ && f.tag && req.headers["if-none-match"] === f.tag) return void res.writeHead(304, how).end();
   // Link previews need a whole address for the picture.
-  const body = f.type === TYPES.html ? Buffer.from(f.body.toString().replaceAll("{{SITE}}", PUBLIC ?? addressOf(req))) : f.body;
-  res.writeHead(200, { "content-type": f.type, "content-length": body.length, "cache-control": /\.(woff2|mp3|jpg|png)$|^\/screen-viewer\//.test(path) ? "public, max-age=86400" : "no-cache", ...HEADERS });
+  const whole = page_ ? Buffer.from(f.body.toString().replaceAll("{{SITE}}", PUBLIC ?? addressOf(req))) : f.body, takes = String(req.headers["accept-encoding"] ?? "");
+  // Text goes a lot faster folded up, and on a bad line that's the difference between a page and a page whose buttons work.
+  const small = !/\bbr\b/.test(takes) ? null : page_ ? brotliCompressSync(whole, { params: { [Z.BROTLI_PARAM_QUALITY]: 5 } }) : f.small, body = small ?? whole;
+  res.writeHead(200, { ...how, "content-length": body.length, ...(small ? { "content-encoding": "br" } : {}), vary: "accept-encoding" });
   res.end(body);
 }
 

@@ -57,7 +57,17 @@ export async function exec(name: string, command: string, timeoutMs = 600_000): 
   const r = await api<{ exit_status?: number; stdout?: string; stderr?: string }>("POST", `/sprites/${name}/exec`, { command, timeout_ms: timeoutMs, stream: false });
   if (DRY) return ""; if (r.exit_status !== 0) throw new Error(`on ${name}: ${(r.stderr || r.stdout || "it failed quietly").slice(-600)}`); return r.stdout ?? "";
 }
-export const put = (name: string, path: string, file: string) => api("PUT", `/sprites/${name}/fs/write?path=${encodeURIComponent(path)}`, { file });
+let sending: Promise<unknown> = Promise.resolve();
+/** Sends a file. One at a time, so a slow connection isn't split six ways, and again if it's dropped: the same file twice does no harm. */
+export function put(name: string, path: string, file: string) {
+  const send = async () => {
+    for (let go = 1; ; go++) {
+      try { return await api("PUT", `/sprites/${name}/fs/write?path=${encodeURIComponent(path)}`, { file }); }
+      catch (e) { if (go >= 5 || (e instanceof ApiError && e.status < 500 && e.status !== 408)) throw e; console.log(`  sending to ${name} again: ${(e as Error).message.trim().split("\n").at(-1)}`); await new Promise((r) => setTimeout(r, 2000 * go)); }
+    }
+  };
+  return (sending = sending.then(send, send));
+}
 export const policy = async (name: string, rules: unknown[]) => { const now = await api<{ rules?: unknown[] }>("GET", `/sprites/${name}/policy/network`).catch(missing); if (JSON.stringify(now?.rules ?? []) !== JSON.stringify(rules)) await api("POST", `/sprites/${name}/policy/network`, { rules }); };
 export async function grant(id: string, service: string, from: string, to: string, why: string) {
   const body = { id, service_name: service, source: { labels_all: [from] }, target: { labels_all: [to] }, description: why };

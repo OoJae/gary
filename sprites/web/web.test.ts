@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { createServer, get, type IncomingHttpHeaders } from "node:http";
+import { brotliDecompressSync } from "node:zlib";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,6 +48,17 @@ test("the page's server: files, limits, guesses, judges, and the screen", async 
   await t.test("a link to the page has a picture, at whatever address it was opened from", async () => {
     const html = await (await fetch(s.base)).text(), [, card] = html.match(/property="og:image" content="([^"]+)"/)!; assert.equal(card, `${s.base}/card.jpg`); assert.ok(!html.includes("{{"));
     const r = await fetch(card!); assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg");
+  });
+  await t.test("it's quick on a bad line: folded up, asked for all at once, and not sent twice", async () => {
+    const ask = (path: string, headers: Record<string, string> = {}) => new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>((r, no) => { get(s.base + path, { headers }, async (res) => { const parts: Buffer[] = []; for await (const c of res) parts.push(c as Buffer); r({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(parts) }); }).on("error", no); });
+    for (const path of ["/", "/app.ts", "/style.css"]) {
+      const plain = await ask(path), small = await ask(path, { "accept-encoding": "gzip, br" }); assert.equal(plain.headers["content-encoding"], undefined); assert.equal(small.headers["content-encoding"], "br");
+      assert.ok(small.body.length < plain.body.length / 2, `${path} ${plain.body.length} to ${small.body.length}`); assert.deepEqual(brotliDecompressSync(small.body), plain.body);
+    }
+    const once = await ask("/app.ts"), again = await ask("/app.ts", { "if-none-match": once.headers.etag! }); assert.equal(again.status, 304); assert.equal(again.body.length, 0);
+    const html = (await ask("/")).body.toString(), named = [...html.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map((m) => m[1]); for (const m of ["/app.ts", "/desk.ts", "/packages/shared/takes.ts"]) assert.ok(named.includes(m), m); assert.ok(named.length >= 11);
+    // Only the words of script that are in the page may run. Anything slipped in later may not.
+    const [, code] = html.match(/<script>([^]*?)<\/script>/)!, rule = once.headers["content-security-policy"] as string; assert.ok(rule.includes(`'sha256-${createHash("sha256").update(code!).digest("base64")}'`)); assert.ok(!/script-src[^;]*unsafe/.test(rule));
   });
   await t.test("asking for the headers alone works too", async () => {
     const r = await fetch(s.base, { method: "HEAD" }); assert.equal(r.status, 200); assert.match(r.headers.get("content-type")!, /html/); assert.equal(await r.text(), ""); assert.equal((await fetch(`${s.base}/package.json`, { method: "HEAD" })).status, 404);
