@@ -7,6 +7,9 @@ export function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", c
 export const curly = (text: string) => text.replaceAll("'", "’");
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB");
 
+interface Viewer { default: new (el: HTMLElement, url: string, o: object) => EventTarget & { disconnect(): void; viewOnly: boolean; scaleViewport: boolean; background: string } }
+/** The part that shows a real screen. It's big, so it's fetched while they're still thinking what to say. */
+export const viewer = () => import(`${location.origin}/screen-viewer/core/rfb.js`) as Promise<Viewer>;
 /** Waits for a picture that fills the screen, for eight seconds at most. */
 async function painted(holder: HTMLElement): Promise<boolean> {
   const tiny = document.createElement("canvas"); tiny.width = 16; tiny.height = 9; const g = tiny.getContext("2d", { willReadFrequently: true })!;
@@ -62,7 +65,7 @@ export class Desk {
   async live(path: string): Promise<boolean> {
     const run = this.#run;
     try {
-      const { default: RFB } = await import(`${location.origin}/screen-viewer/core/rfb.js`) as { default: new (el: HTMLElement, url: string, o: object) => EventTarget & { disconnect(): void; viewOnly: boolean; scaleViewport: boolean; background: string } };
+      const { default: RFB } = await viewer();
       const holder = make("div", "", "real"); Object.assign(holder.style, { position: "absolute", inset: "0", zIndex: "9", opacity: "0" }); this.#view.append(holder);
       const rfb = new RFB(holder, `${location.origin.replace(/^http/, "ws")}${path}`, { shared: true, wsProtocols: ["binary"] });
       rfb.viewOnly = true; rfb.scaleViewport = true; rfb.background = "transparent";

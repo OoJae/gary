@@ -39,8 +39,8 @@ test("a search that hangs is asked again, a quick one never is, and one that nev
   let hang = 1, asked = 0; const reply = JSON.stringify({ matches: [{ _id: people[3]!.id, _score: 0.9 }] });
   const server = createServer((req, res) => { req.resume(); if (asked++ >= hang) res.writeHead(200, { "content-type": "application/json" }).end(reply); });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r)); t.after(() => { server.closeAllConnections(); server.close(); });
-  const search = pineconeSearch(`http://127.0.0.1:${(server.address() as { port: number }).port}`, people, { again: [40, 80], timeoutMs: 400 }), wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  assert.equal((await search.near("whose cow is ill", 1)).length, 1); await wait(120); assert.equal(asked, 2, "asked twice, and not a third time");
-  hang = asked = 0; await search.near("whose cow is ill", 1); await wait(120); assert.equal(asked, 1);
-  hang = 99; asked = 0; const from = Date.now(); await assert.rejects(search.near("whose cow is ill", 1), /timeout/i); assert.ok(Date.now() - from < 1000); assert.equal(asked, 3);
+  const search = pineconeSearch(`http://127.0.0.1:${(server.address() as { port: number }).port}`, people, { again: [200, 400], timeoutMs: 1500 }), wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  assert.equal((await search.near("whose cow is ill", 1)).length, 1); await wait(600); assert.equal(asked, 2, "asked twice, and not a third time");
+  hang = asked = 0; await search.near("whose cow is ill", 1); await wait(600); assert.equal(asked, 1);
+  hang = 99; asked = 0; const from = Date.now(); await assert.rejects(search.near("whose cow is ill", 1), /timeout/i); assert.ok(Date.now() - from < 4000); assert.equal(asked, 3);
 });

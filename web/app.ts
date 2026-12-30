@@ -4,7 +4,7 @@ import type { VisitEvent } from "../packages/shared/messages.ts";
 import type { Note, Person, Verdict } from "../packages/shared/types.ts";
 import { Board } from "./board.ts";
 import { firstCall, stopCall } from "./call.ts";
-import { calm, clock, Desk, make, tinsel, wait } from "./desk.ts";
+import { calm, clock, Desk, make, tinsel, viewer, wait } from "./desk.ts";
 import { game } from "./game.ts";
 import { picture } from "./picture.ts";
 import { aloud, answered, hush, mp3, mute, ring, wakeOnTap } from "./sound.ts";
@@ -68,7 +68,7 @@ async function start(keep = false) {
   $("front").hidden = true; $("visit").hidden = false; $("destroyed").textContent = "";
   $<HTMLTextAreaElement>("need").value = said.need;
   desk.reset("…", "on its way"); $("visit-caption").textContent = "His computer is on its way."; tell("");
-  prompt("first", said.pitch);
+  prompt("first", said.pitch); void viewer().catch(() => {});
 }
 addEventListener("pagehide", () => { if (visit && !over) navigator.sendBeacon(`/api/visit/${visit}/leave`); });
 /** Running out while they read or think costs nothing. In the middle of a call, somebody has to say so. */
