@@ -7,6 +7,15 @@ export function make<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", c
 export const curly = (text: string) => text.replaceAll("'", "’");
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB");
 
+/** Waits for a picture that fills the screen, for eight seconds at most. */
+async function painted(holder: HTMLElement): Promise<boolean> {
+  const tiny = document.createElement("canvas"); tiny.width = 16; tiny.height = 9; const g = tiny.getContext("2d", { willReadFrequently: true })!;
+  for (let i = 0; i < 80; i++) {
+    const c = holder.querySelector("canvas"); if (c?.width && c.height) { g.clearRect(0, 0, 16, 9); g.drawImage(c, 0, 0, 16, 9); const d = g.getImageData(0, 0, 16, 9).data; let filled = 0; for (let p = 0; p < d.length; p += 4) if (d[p + 3]! && d[p]! + d[p + 1]! + d[p + 2]!) filled++; if (filled > 136) return true; }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
+}
 /** A strand of tinsel over the top of a monitor. Drawn once, the same every time. */
 export function tinsel(monitor: HTMLElement) {
   const colours = ["#dfe9e3", "#a9bdb2", "#f7fbf8", "#7f978a", "#f05a0e"]; let seed = 7, d: string[] = colours.map(() => "");
@@ -58,7 +67,8 @@ export class Desk {
       const rfb = new RFB(holder, `${location.origin.replace(/^http/, "ws")}${path}`, { shared: true, wsProtocols: ["binary"] });
       rfb.viewOnly = true; rfb.scaleViewport = true; rfb.background = "transparent";
       const ok = await new Promise<boolean>((r) => { rfb.addEventListener("connect", () => r(true)); rfb.addEventListener("disconnect", () => r(false)); setTimeout(() => r(false), 12_000); });
-      if (!ok || run !== this.#run) { rfb.disconnect(); holder.remove(); return false; }
+      // Joined up isn't the same as showing. Until his picture has really arrived, the drawing stays, and so does its label.
+      if (!ok || !(await painted(holder)) || run !== this.#run) { rfb.disconnect(); holder.remove(); return false; }
       holder.style.opacity = "1"; this.#viewer = rfb;
       rfb.addEventListener("disconnect", () => holder.remove());
       return true;

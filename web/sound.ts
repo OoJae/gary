@@ -2,7 +2,7 @@
  * One player for the whole page. Phones only let a page make sound if the player was first started by a tap,
  * so a tap on any button starts it with a moment of silence, and it's ready when he rings.
  */
-import { calm, wait } from "./desk.ts";
+import { calm, curly, wait } from "./desk.ts";
 
 const player = new Audio(); let woken = false, ringing = 0;
 const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==";
@@ -34,7 +34,7 @@ export async function beep() { await wait(await play(BEEP)); }
 
 /** Says it, with the words appearing as they're said. If there's no sound they go at reading speed. */
 export async function aloud(el: HTMLElement, text: string, src: string | null, still = () => true) {
-  const lasts = src ? await play(src) : 0, words = text.split(" "); el.textContent = "";
+  text = curly(text); const lasts = src ? await play(src) : 0, words = text.split(" "); el.textContent = "";
   if (calm) { el.textContent = text; await wait(lasts || 1200); return; }
   for (const w of words) { if (!still()) return; el.textContent += `${w} `; await wait(lasts ? lasts / words.length : 130); }
   await wait(lasts ? 250 : 900);
