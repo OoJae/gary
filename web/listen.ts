@@ -1,6 +1,6 @@
 /** The listening test: hear a stranger once, then leave a voicemail about them. Six times. */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-type Step = "agree" | "check" | "hear" | "tell" | "done";
+type Step = "agree" | "check" | "hear" | "tell" | "done" | "gone";
 /** Kept in this tab, so a reload carries on from the same place. */
 interface Going { code: string; sounds: string[]; n: number; plays: number; heard: boolean; typing: boolean; checked: boolean }
 let going: Going | null = null;
@@ -21,6 +21,8 @@ function at(step: Step) {
   $("problem").hidden = true;
   for (const s of document.querySelectorAll<HTMLElement>("[data-step]")) s.hidden = s.dataset.step !== step;
   for (const w of document.querySelectorAll("[data-which]")) w.textContent = going ? `Person ${Math.min(going.n + 1, going.sounds.length)} of ${going.sounds.length}` : "";
+  // Their code is on every page from the moment they agree, because they can stop at any of them.
+  $("yours").hidden = step === "gone"; $("yours-code").hidden = !going || step === "done"; $("code-now").textContent = going?.code ?? ""; $<HTMLInputElement>("leave-code").value = going?.code ?? "";
   scrollTo(0, 0); document.querySelector<HTMLElement>(`[data-step=${step}] h1`)?.focus({ preventScroll: true });
 }
 function trouble(e: unknown) { const p = $("problem"); p.textContent = (e as Error).message; p.hidden = false; p.scrollIntoView({ block: "nearest" }); }
@@ -50,10 +52,10 @@ async function record(b: HTMLButtonElement, secs: number): Promise<string | null
   const stop = setTimeout(() => { if (mine.state !== "inactive") mine.stop(); }, secs * 1000);
   await new Promise<void>((done) => { mine.onstop = () => done(); mine.start(); });
   clearTimeout(stop); recorder = null; for (const t of stream.getTracks()) t.stop();
-  b.classList.remove("on"); b.disabled = true; b.textContent = "Turning it into words…";
+  b.classList.remove("on"); if (!going) return null; b.disabled = true; b.textContent = "Turning it into words…";
   try {
     const blob = new Blob(parts, { type: type ?? mine.mimeType ?? "audio/webm" });
-    return blob.size < 2000 ? null : (await ask<{ text: string }>("/hear", blob, { "x-code": going!.code })).text || null;
+    return blob.size < 2000 ? null : (await ask<{ text: string }>("/hear", blob, { "x-code": going.code })).text || null;
   } finally { b.disabled = false; b.textContent = label; }
 }
 /** The same button starts and stops. */
@@ -61,7 +63,7 @@ function onSpeak(b: HTMLButtonElement, secs: number, got: (words: string) => voi
   b.addEventListener("click", async () => {
     if (recorder) { if (recorder.state !== "inactive") recorder.stop(); return; }
     $("problem").hidden = true;
-    try { const words = await record(b, secs); if (words) got(words); else trouble(new Error("We couldn’t hear anything. Try again, a bit closer.")); } catch (e) { trouble(e); }
+    try { const words = await record(b, secs); if (!going) return; if (words) got(words); else trouble(new Error("We couldn’t hear anything. Try again, a bit closer.")); } catch (e) { trouble(e); }
   });
 }
 
@@ -73,7 +75,7 @@ $("agree-form").addEventListener("submit", async (e) => {
 });
 $("leave-form").addEventListener("submit", async (e) => {
   e.preventDefault(); const code = $<HTMLInputElement>("leave-code").value.trim().toUpperCase();
-  try { if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) throw new Error("A code looks like ABCD-1234."); const { removed } = await ask<{ removed: number }>(`/${code}/remove`, {}); const p = document.createElement("p"); p.setAttribute("role", "status"); p.textContent = removed ? "Done. Your answers have been taken out." : "Done. There were no answers under that code yet."; $("leave-form").replaceWith(p); $("problem").hidden = true; if (going?.code === code) { going = null; keep(); } }
+  try { if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) throw new Error("A code looks like ABCD-1234."); const { removed } = await ask<{ removed: number }>(`/${code}/remove`, {}); if (going?.code === code) { going = null; keep(); player.pause(); if (recorder?.state === "recording") recorder.stop(); } $("gone").textContent = removed ? "Your answers have been taken out. We’ve kept nothing under that code." : "There were no answers under that code yet, and there’s nothing under it now."; at("gone"); }
   catch (err) { trouble(err); }
 });
 

@@ -1,5 +1,6 @@
 /**
  * People against Gary. Linda gets each listener's voicemail exactly as she gets his: five people, five goes, and no word of who left it.
+ * His saved ones go to her again in the same shuffled pile. She has changed since he was tested, so his old scores can't be set beside theirs.
  *   GARY_ORG=... node deploy/build.ts listen --answers evals/private/listeners.json     bring the answers home first
  *   node evals/listeners.ts                                                             score any that are new, then add it all up
  * evals/private stays on this computer. What's written to evals/results has no codes, no dates, and the listeners in a shuffled order.
@@ -22,22 +23,27 @@ const runs = o.gary.split(",").map((name) => ({ name, rows: new Map(lines<Row>(h
 const kindOf = (id: string) => (id.endsWith("-plain") ? "plain" as const : "confusing" as const), cant = (v: Verdict) => v.choices.filter((c) => c.sent === null).length;
 
 const listeners = (JSON.parse(readFileSync(o.answers, "utf8")) as Listener[]).filter((l) => l.answers.length);
-const jobs = listeners.flatMap((l) => l.answers.map((a, n) => ({ key: createHash("sha256").update(`${l.code}:${n}:${a.text}`).digest("hex").slice(0, 16), who: l.code, first: n === 0, ...a })));
+const keyOf = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
+const jobs = listeners.flatMap((l) => l.answers.map((a, n) => ({ key: keyOf(`${l.code}:${n}:${a.text}`), who: l.code, first: n === 0, ...a }))), heard = new Set(jobs.map((j) => j.item));
+const his = runs.flatMap((run) => [...run.rows.values()].filter((r) => heard.has(r.id)).map((r) => ({ key: keyOf(`${run.name}:${r.id}:${r.h.voicemail.text}`), who: run.name, item: r.id, text: r.h.voicemail.text })));
 interface Scored { key: string; right: number; cant: number; line: string }
 const kept = here("./private/scored.jsonl"), scored = new Map(lines<Scored>(kept).map((s) => [s.key, s])), linda = localClaude("claude-haiku-5-5");
-await pool(jobs.filter((j) => !scored.has(j.key)), Number(o["at-once"]), async (j) => {
+// In order of a fingerprint, so his and theirs come mixed.
+const pile = [...jobs, ...his].filter((j) => !scored.has(j.key)).sort((a, b) => a.key.localeCompare(b.key));
+await pool(pile, Number(o["at-once"]), async (j) => {
   try { const v = await lindaDecides(linda, j.text, sealed.get(j.item)!.five), s: Scored = { key: j.key, right: v.right, cant: cant(v), line: v.line }; scored.set(j.key, s); appendFileSync(kept, JSON.stringify(s) + "\n"); console.log(`${j.item.padEnd(16)} ${v.right}/5  ${j.text}`); }
   catch (e) { console.log(`${j.item} FAILED ${(e as Error).message}`); }
 });
 
 const marked = jobs.flatMap((j) => { const s = scored.get(j.key); return s ? [{ ...j, ...s }] : []; });
 const people: Told[] = marked.map((m) => ({ item: m.item, kind: kindOf(m.item), who: m.who, right: m.right, cant: m.cant, first: m.first }));
-const gary: Told[] = runs.flatMap((run) => [...run.rows.values()].filter((r) => /-(confusing|plain)$/.test(r.id)).map((r) => ({ item: r.id, kind: kindOf(r.id), who: run.name, right: r.h.verdict.right, cant: cant(r.h.verdict), first: true })));
+const gary: Told[] = his.flatMap((j) => { const s = scored.get(j.key); return s ? [{ item: j.item, kind: kindOf(j.item), who: j.who, right: s.right, cant: s.cant, first: true }] : []; });
 const result = compare(people, gary);
 // Sorted by a fingerprint, so the order says nothing about who came first.
 const anonymous = marked.map((m) => ({ pitch: sealed.get(m.item)!.pitch, kind: kindOf(m.item), voicemail: m.text, right: m.right, linda: m.line, spoken: m.spoken, sort: m.key })).sort((a, b) => a.sort.localeCompare(b.sort)).map(({ sort: _, ...r }) => r);
 const summary = {
-  when: new Date().toISOString().slice(0, 10), linda: linda.name, gary: o.gary, failed: jobs.length - marked.length, ...result,
+  when: new Date().toISOString().slice(0, 10), linda: linda.name, gary: o.gary, failed: jobs.length - marked.length + his.length - gary.length, ...result,
+  note: `Gary's voicemails are the ones saved from ${o.gary}, given to today's Linda again in the same pile as the listeners'. So his score here can differ from the README's.`,
   how: { spoken: marked.filter((m) => m.spoken).length, typed: marked.filter((m) => !m.spoken).length, "fixed a misheard word": marked.filter((m) => m.fixed).length, "played it more than once": marked.filter((m) => m.plays > 1).length, "used a word a stranger wouldn't know": marked.filter((m) => violations(m.text, sealed.get(m.item)!.pitch).length).length },
 };
 writeFileSync(here("./results/listeners.json"), JSON.stringify(summary, null, 2) + "\n"); writeFileSync(here("./private/voicemails.json"), JSON.stringify(anonymous, null, 1) + "\n");

@@ -6,7 +6,7 @@
 
 Tell Gary what you do in ten seconds. He's an AI stranger on a computer copied for one visitor, so he's hearing it for the first time. He leaves his wife a voicemail about you. She knows five people with problems, and from that voicemail alone she decides which one to send you. Then she rings back, and the computers are destroyed.
 
-If you were clear, she sends the person you can help. If you weren't, she usually can't tell who to send. Now and then she sends somebody else.
+If you were clear, she sends the person you can help. If you weren't, she usually can't tell who to send. Now and then she sends the wrong one.
 
 ![The same business described twice. In trade talk, Gary's wife sends someone with a bad knee. In plain words, to a new Gary, she sends the owner of the Labrador, five times out of five.](docs/two-tries.png)
 
@@ -21,14 +21,14 @@ You can't practise a first impression on a friend. They've heard it before. You 
 - **His wife is on a different computer.** Exactly two things can reach her: five people, then one voicemail. She can't have overheard you.
 - **One Gary isn't a copy.** His Sprite wakes once a morning. He does his rounds, looks at second-hand mowers, writes his diary and goes back to sleep. Your Gary starts from his latest morning, with the same note on his screen.
 
-One agent is kept for good. Every other one lasts a few minutes.
+One agent is kept for good. Every other one is gone within minutes of meeting somebody.
 
 ## How a visit works
 
-1. **Copy.** The porter, the only Sprite allowed to, copies one Gary and one wife for you. It keeps two of each copied early and asleep, so you don't wait ten seconds, and the page tells you how old yours is. It holds no token, only Fly's permission to copy and destroy those two kinds.
+1. **Copy.** The porter, the only Sprite allowed to, copies one Gary and one wife for you. It keeps two of each copied early and asleep, so you usually wait about three seconds instead of ten, and the page tells you how old yours is. It holds no token, only Fly's permission to copy and destroy those two kinds.
 2. **Seal.** You finish the sentence "Someone who…". Pinecone finds the people whose problems sound most like that one, out of 612. Four of them join yours, and his wife gets the five. The right answer is now fixed, and only the porter knows it.
 3. **Hear.** Gary hears a few words at a time. Words most people would have to ask about are blanked out before he writes anything down. Each note must quote words you really said.
-4. **Ring.** He writes the voicemail from his notebook alone. Code rejects jargon and names. A second check looks for anything he made up, and cuts what it finds.
+4. **Ring.** He writes the voicemail from his notebook alone. If there's nothing in it, he says one of nine lines we wrote for him. Code rejects jargon and names. A second check looks for anything he made up, and cuts what it finds.
 5. **Choose.** His wife listens and picks five times, with the people in a new order each time. The list has no numbers, so she has to say who she means. "I can't tell" is allowed.
 6. **Ring back.** She says who she'd send and why. If she can't tell, she says the same thing every time: "Ask them what they actually do, love, and who for." You answer that to the next Gary.
 7. **Destroy.** Gary and his wife go. If you want another go, a Gary who has never met you is already waiting.
@@ -36,9 +36,9 @@ One agent is kept for good. Every other one lasts a few minutes.
 | Sprite | Life | What it may touch |
 |---|---|---|
 | `gary-web` | Always on | The porter, and Gary's screen to watch |
-| `gary-porter` | Always on | Copies: make, use, destroy |
-| `gary-mold`, `linda-mold` | Asleep | Nothing. They refuse visitors |
-| `take-…-gary`, `take-…-linda` | Minutes | Gary may ring his own wife, once, with a one-time code. In the code, she's Linda |
+| `gary-porter` | Always on | Copies: make, use, destroy. Pinecone, to choose the five people |
+| `gary-mold`, `linda-mold` | Asleep | They meet nobody. In our listening test, Gary's turns recordings into words and keeps nothing |
+| `take-…-gary`, `take-…-linda` | Up to an hour asleep, then minutes | Gary may ring his own wife, once, with a one-time code. In the code, she's Linda |
 | `gary-original` | Wakes once a day | Leaves his morning with the mold. Nobody can call him |
 | `gary-office` | Private | The owner's own takes |
 
@@ -88,7 +88,7 @@ We froze Gary, then gave him 80 pitches he'd never been tested on, once. Forty o
 - **Her question isn't magic.** Just trying to say it better did as well. We ask it because it's easier to answer a question than to improve a sentence.
 - **We picked these because they'd failed**, and an AI rewords itself more easily than most people do.
 
-Every pitch, voicemail and choice: [unseen test](evals/results/raw/fresh2.jsonl), [one prompt](evals/results/raw/fresh2-plain-prompt.jsonl), [earlier unseen test](evals/results/raw/fresh1.jsonl), [second tries](evals/results/raw/second-try.jsonl) ([how they were run](evals/second-try.ts)).
+Every pitch, voicemail and choice: [unseen test](evals/results/raw/fresh2.jsonl), [earlier unseen test](evals/results/raw/fresh1.jsonl). Voicemails and scores: [one prompt](evals/results/raw/fresh2-plain-prompt.jsonl), [second tries](evals/results/raw/second-try.jsonl) ([how they were run](evals/second-try.ts)).
 
 ## Run it
 
@@ -130,5 +130,5 @@ The code is [MIT](LICENSE). The word lists have their own licences, below.
 
 - **Fonts:** Patrick Hand and Overpass, SIL Open Font License.
 - **Gary's screen in your browser:** [noVNC](https://github.com/novnc/noVNC), MPL 2.0.
-- **Word lists:** built with [wordfreq](https://github.com/rspeer/wordfreq) (CC BY-SA 4.0, and so are the lists made from it) and [WordNet](https://wordnet.princeton.edu) ([licence](packages/mind/data/WORDNET-LICENSE.txt)).
+- **Word lists:** cut down from the word counts in [wordfreq](https://github.com/rspeer/wordfreq) 3.1.1 by Robyn Speer, which include SUBTLEX by Marc Brysbaert and others, and OpenSubtitles. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so are our lists ([full credit](packages/mind/data/WORDFREQ-LICENSE.txt)). Also [WordNet](https://wordnet.princeton.edu) ([licence](packages/mind/data/WORDNET-LICENSE.txt)).
 - **Before this:** [DejaBuy](https://github.com/PramaAditya/dejabuy) reset simulated shoppers on Sprites first.

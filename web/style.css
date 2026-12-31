@@ -124,9 +124,9 @@ input{font:inherit;color:var(--ink);width:100%;min-height:50px;background:var(--
 .notice{background:var(--dado);color:#f1f5ee}
 .sheets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 34px;margin-top:30px}
 .sheets h3{font-size:20px;margin-bottom:8px}.sheets p{font-size:16px;line-height:1.5}
-.notice .privacy{margin-top:36px;padding-top:22px;border-top:1px solid #ffffff4d;max-width:70em}
-.privacy{font-size:15px;line-height:1.5}.privacy a,.terms a,footer a{color:inherit;text-underline-offset:3px}.counted{margin-top:14px;font-size:15px}
-footer{background:var(--dado-2);color:#dfe8e0;padding-block:26px;font-size:15px}footer .wide{display:flex;flex-wrap:wrap;gap:6px 32px;justify-content:space-between}
+.notice .privacy{margin-top:36px;padding-top:22px;border-top:1px solid #ffffff4d;max-width:70em}.notice .privacy+.privacy{margin-top:8px;padding-top:0;border-top:0}
+.privacy{font-size:15px;line-height:1.5}.privacy a,.terms a{color:inherit;text-underline-offset:3px}.counted{margin-top:14px;font-size:15px}
+footer{background:var(--dado-2);color:#dfe8e0;padding-block:26px;font-size:15px}footer a{color:inherit;text-underline-offset:3px}footer .wide{display:flex;flex-wrap:wrap;gap:6px 32px;justify-content:space-between}
 .destroyed{font-family:"Overpass Mono",monospace;font-size:14px}
 
 /* A visit */
@@ -162,6 +162,7 @@ footer{background:var(--dado-2);color:#dfe8e0;padding-block:26px;font-size:15px}
 .terms{display:grid;gap:12px;padding:20px 22px;background:#eef1e6;border-radius:4px}.terms ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
 .sheet form{display:grid;gap:16px;justify-items:start}.sheet form label{font-weight:700}
 .tick{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.tick input{flex:none;width:26px;height:26px;min-height:0;margin:0;accent-color:var(--ink)}
+.sheet .yours{gap:4px;margin-top:28px;padding-top:16px;border-top:2px solid #18201b33;font-size:16px}.yours b{font-family:"Overpass Mono",monospace;white-space:nowrap;user-select:all}
 .leave summary{cursor:pointer;font-weight:700;padding:10px 0;text-decoration:underline;text-underline-offset:4px}.leave input{width:11em;text-transform:uppercase;font-family:"Overpass Mono",monospace}
 .sheet #check-mic,.sheet #tell-mic{display:grid;gap:12px}.wide-go{width:100%;padding-block:24px 21px;font-size:22px}.which{font-weight:800;color:var(--hi-ink)}.listening .mic.on::after{animation-duration:var(--secs,10s)}
 .code{font:600 clamp(34px,8vw,56px)/1.1 "Overpass Mono",monospace;user-select:all}.sheet a.go{display:inline-block;text-decoration:none}

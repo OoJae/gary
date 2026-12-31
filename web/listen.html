@@ -20,20 +20,17 @@
     <div class="terms">
       <h2>What happens to what you say</h2>
       <ul>
-        <li><b>We keep</b> the words of your six voicemails, which recording each was about, whether you spoke or typed, and today’s date. They’re kept under a code. We don’t ask your name and we don’t keep your voice.</li>
+        <li><b>We keep</b> the words of your six voicemails, which recording each was about, whether you spoke or typed, whether you changed a word, how many times you played each one, and when you started. They’re kept under a code. We don’t ask your name and we don’t keep your voice.</li>
         <li><b>Who else handles it:</b> <a href="https://fly.io/legal/privacy-policy/" target="_blank" rel="noopener">Fly.io</a> runs the computers and, like any website’s host, can see your internet address. <a href="https://deepgram.com/privacy" target="_blank" rel="noopener">Deepgram</a> turns your voice into words. <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">Claude</a>, from Anthropic, reads the words. They have their own rules about keeping things.</li>
         <li><b>We publish</b> the scores, and we may publish the words of your voicemails, without anything that says who you are. This is for a public competition entry.</li>
-        <li><b>You can stop</b> whenever you like. Your code takes your answers out again. Once results are published we’ll still take them out of ours, but we can’t take back copies other people made.</li>
+        <li><b>You can stop</b> whenever you like. You get a code when you start, and it stays at the bottom of every page. It takes your answers out again, even if you’ve only done one or two. If you lose it, ask whoever sent you this link. Once results are published we’ll still take them out of ours, but we can’t take back copies other people made.</li>
       </ul>
-      <p>The six voices are made by a computer. Please don’t say names or anything private. You need to be 18 or over.</p>
+      <p>Whoever sent you this link runs the test, and can answer questions about it. The six voices are made by a computer. Please don’t say names or anything private. You need to be 18 or over.</p>
     </div>
     <form id="agree-form">
       <label class="tick"><input type="checkbox" id="agree" required> <span>I’m 18 or over, I’ve read this, and I agree to it.</span></label>
       <button class="go">Start</button>
     </form>
-    <details class="leave"><summary>Take my answers out</summary>
-      <form id="leave-form"><label for="leave-code">Your code</label><div class="row"><input id="leave-code" maxlength="9" placeholder="ABCD-1234" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go small">Take them out</button></div></form>
-    </details>
   </div>
 
   <div data-step="check" hidden>
@@ -73,11 +70,23 @@
     <p>Gary’s wife gets your voicemails next, mixed in with his. She won’t know which are yours.</p>
     <p>This is your code. Keep it if you might want your answers taken out.</p>
     <p class="code" id="code"></p>
-    <p>To take them out, open this page again and choose “Take my answers out”.</p>
+    <p>To take them out later, open this page again and choose “Take my answers out”.</p>
     <p><a class="go" href="/">Now tell Gary what you do</a></p>
   </div>
 
+  <div data-step="gone" hidden>
+    <h1 tabindex="-1">Done.</h1>
+    <p id="gone"></p>
+  </div>
+
   <p class="problem" id="problem" role="alert" hidden></p>
+
+  <div class="yours" id="yours">
+    <p id="yours-code" hidden>Your code is <b id="code-now"></b>. Write it down. It takes your answers out again, now or later.</p>
+    <details class="leave"><summary>Take my answers out</summary>
+      <form id="leave-form"><label for="leave-code">Your code</label><div class="row"><input id="leave-code" maxlength="9" placeholder="ABCD-1234" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go small">Take them out</button></div></form>
+    </details>
+  </div>
 </div></main>
 <script type="module" src="/listen.ts"></script>
 </body>

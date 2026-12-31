@@ -1,0 +1,19 @@
+Some of the word lists in this folder were made from the word frequencies in wordfreq 3.1.1:
+common-words.txt, very-common-words.txt, everyday-words.txt, familiar-words.txt and known-by.txt.
+
+  wordfreq, by Robyn Speer. Copyright 2022 Robyn Speer.
+  https://github.com/rspeer/wordfreq
+  Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437
+
+Its data is shared under the Creative Commons Attribution-ShareAlike 4.0 International licence, and so are these lists:
+https://creativecommons.org/licenses/by-sa/4.0/
+
+We changed it: we kept only English words above certain frequencies, took the numbers away, and in known-by.txt put in
+grades of our own. Robyn Speer hasn't checked or approved any of this. It comes with no warranty.
+
+wordfreq is itself built from other people's work, credited here as it asks:
+  - SUBTLEX-US and SUBTLEX-UK, by Marc Brysbaert and others, which are freely available:
+    http://crr.ugent.be/programs-data/subtitle-frequencies
+  - OPUS OpenSubtitles 2018, http://opus.nlpl.eu/OpenSubtitles.php, from http://www.opensubtitles.org/
+  - Google Books Ngrams, http://books.google.com/ngrams
+  - The Leeds Internet Corpus, Wikipedia and ParaCrawl

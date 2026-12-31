@@ -7,5 +7,6 @@ evals/results/raw/*
 !evals/results/raw/fresh1.jsonl
 !evals/results/raw/fresh2.jsonl
 !evals/results/raw/fresh2-plain-prompt.jsonl
+!evals/results/raw/second-try.jsonl
 dist/
 evals/private/
