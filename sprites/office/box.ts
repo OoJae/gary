@@ -1,6 +1,6 @@
 /**
  * The few things we ask of Box, through its connector. It can read, make folders and add files. It can't delete, move or share,
- * and neither can this. The account it's joined to should be one made only for Gary.
+ * and neither can this. It could put new contents in a file that's there, but this never asks it to. The account it's joined to should be one made only for Gary.
  */
 export interface BoxFile { id: string; name: string; sha1: string; size: number }
 interface Item { type: string; id: string; name: string; sha1?: string; size?: number }

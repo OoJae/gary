@@ -1,4 +1,7 @@
-# Every hour, one whole visit from outside Fly. GitHub emails whoever last changed this file when it fails.
+# About once an hour, one whole visit from outside Fly. GitHub emails whoever last changed the timetable below as soon as one fails.
+# GitHub starts only four or so of these a day, whatever the timetable asks for. So one that has started stays nearly six hours, the longest it may,
+# and visits every 55 minutes. If another comes due meanwhile, it waits its turn and takes over. That's for the judging. From 9 January
+# each one makes a single visit and goes, because nobody should hold a free machine for nothing.
 # Off until the repository has a variable GARY_URL (the site). With a secret GARY_INVITE as well (a judge's link key kept for
 # this), its visits skip the queue and don't count towards the public's limits.
 name: Is Gary in?
@@ -6,21 +9,38 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      visits:
+        description: How many visits, 55 minutes apart (7 at most)
+        default: "1"
+      url:
+        description: Somewhere else to look. Give it a page that isn't Gary's to see whether the email reaches you
+        default: ""
 permissions:
   contents: read
-concurrency: watch
+# One asked for by hand goes at once. The hourly ones take turns.
+concurrency: watch-${{ inputs.visits == '1' && 'once' || 'hourly' }}
 jobs:
   visit:
     if: vars.GARY_URL != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 358
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # Twice, a minute apart, before calling it broken.
-      - run: node deploy/watch.ts || (sleep 60 && node deploy/watch.ts)
+      # Twice, a minute apart, before calling it broken. Then it stops, so the email comes at once.
+      - run: |
+          if [ -z "$ASKED" ] && [ "$(date -u +%Y%m%d)" -gt 20270108 ]; then VISITS=1; fi
+          for n in $(seq "$VISITS"); do
+            if [ "$n" -gt 1 ]; then sleep "${EVERY:-3300}"; fi
+            node deploy/watch.ts || { sleep "${AGAIN:-60}"; node deploy/watch.ts; }
+          done
         env:
-          GARY_URL: ${{ vars.GARY_URL }}
-          GARY_INVITE: ${{ secrets.GARY_INVITE }}
+          ASKED: ${{ inputs.visits }}
+          VISITS: ${{ inputs.visits || '7' }}
+          GARY_URL: ${{ inputs.url || vars.GARY_URL }}
+          # A judge's key only ever goes to Gary's own site.
+          GARY_INVITE: ${{ !inputs.url && secrets.GARY_INVITE || '' }}
+          GARY_WANTS: voice pinecone

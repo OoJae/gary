@@ -74,6 +74,7 @@ await serve("linda", Number(process.env.PORT ?? 8082), {
     void decide(b, sealed.people);
     return { status: 202, json: { ok: true } };
   },
-  "GET /choices": () => { copyOnly(); return { stream: feed.read() }; },
+  // The same code again. Fly lets every Gary reach every one of her, so this is what keeps somebody else's from hearing your voicemail.
+  "GET /choices": (req) => { copyOnly(); if (!sealed || !same(sealed.code, String(req.headers["x-code"] ?? ""))) throw new Refused(403, "wrong number"); return { stream: feed.read() }; },
 });
 console.log(`[linda] ${name} is ${isCopy(name) ? "by the phone" : "a mold: copies only"}`);

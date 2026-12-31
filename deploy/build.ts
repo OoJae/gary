@@ -1,7 +1,8 @@
 /**
  * Everything on Fly, from one blank Sprite.
  *   GARY_ORG=... node deploy/build.ts base --blank gary-blank2   install the desktop and the code on a blank Sprites 2 Sprite
- *   GARY_ORG=... node deploy/build.ts all                        make gary-mold, gary-original, linda-mold, porter, web and office from it, and join them up
+ *   GARY_ORG=... node deploy/build.ts all --blank gary-blank2    make gary-mold, gary-original, linda-mold, porter, web and office from it, join them up, and send
+ *       them today's code. Afterwards: people, judges, open
  *   GARY_ORG=... node deploy/build.ts code                       send new code to all of them
  *       Voices are on whenever Deepgram is connected to the Gary mold, and memos whenever Box is connected to the office
  *       --pretend for a scripted mind, to try the computers without Claude. Run it again without, to go back
@@ -11,12 +12,13 @@
  *   GARY_ORG=... node deploy/build.ts listen [--shut]            open the listening test and print its link, or shut it
  *       --answers evals/private/listeners.json   bring the answers home, for evals/listeners.ts
  *   GARY_ORG=... node deploy/build.ts judges                     a private link for each partner company, and one for the hourly check
+ *   GARY_ORG=... node deploy/build.ts keep                       bring home what can't be made again: the private links, first guesses, his diary, your takes
  *   GARY_ORG=... node deploy/build.ts check                      is everything well, and is anything left over?
  *   GARY_ORG=... node deploy/build.ts open | close               let the public in, or shut the door
  * Add --dry to see what it would do. It never deletes a Sprite and never touches one it doesn't name.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,10 +65,13 @@ let site = "";
 const say = (s: string) => console.log(s);
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, "").slice(0, 12);
 
+const SHUT = [{ domain: "*", action: "deny" }];
 /** Only what runs on Fly. The scoring, its results and anything untracked stay here. */
 async function sendCode(name: string) {
   const root = fileURLToPath(new URL("../", import.meta.url)), tar = join(mkdtempSync(join(tmpdir(), "gary-code-")), "app.tgz");
-  const r = spawnSync("tar", ["--no-xattrs", "--exclude", "*.test.ts", "-czf", tar, "-C", root, "package.json", "package-lock.json", "tsconfig.json", "packages", "sprites", "web", "deploy"], { encoding: "utf8", env: { ...process.env, COPYFILE_DISABLE: "1" } });
+  const git = (...more: string[]) => { const l = spawnSync("git", ["ls-files", "-z", ...more, "--", "package.json", "package-lock.json", "tsconfig.json", "packages", "sprites", "web", "deploy"], { cwd: root, encoding: "utf8" }); if (l.status !== 0) throw new Error(`couldn't list the code: ${l.stderr}`); return l.stdout; };
+  const left = git("--others", "--exclude-standard").split("\0").filter(Boolean); if (left.length) say(`  staying here, because git doesn't know them: ${left.join(", ")}`);
+  const r = spawnSync("tar", ["--no-xattrs", "--exclude", "*.test.ts", "-czf", tar, "-C", root, "--null", "-T", "-"], { input: git(), encoding: "utf8", env: { ...process.env, COPYFILE_DISABLE: "1" } });
   if (r.status !== 0) throw new Error(`couldn't pack the code: ${r.stderr}`);
   // Uploads arrive owned by root. In his own folder he can still delete them; in /tmp he can't.
   await put(name, "/home/sprite/app.tgz", tar);
@@ -92,7 +97,7 @@ async function all() {
     await api("POST", `/sprites/${o.blank}/fork`, { id: list.at(-1)!.id, new_sprite_name: name, labels: labelsOf(name) }); say(`${name} made`);
   }
   // Nobody here may reach the internet. Models, speech and Pinecone go through connectors, which add the keys on the way.
-  await Promise.all(NAMES.map((name) => policy(name, [{ domain: "*", action: "deny" }])));
+  await Promise.all(NAMES.map((name) => policy(name, SHUT)));
   say("doors locked");
   const given: Promise<void>[] = [], give = (...g: Parameters<typeof grant>) => { given.push(grant(...g)); };
   give("web-to-porter", "porter", "gary-web", "gary-porter", "The page asks for visits");
@@ -109,7 +114,8 @@ async function all() {
   say("permissions set");
   // These two stay up: one answers the public, the other sweeps up after them.
   for (const name of ["gary-porter", "gary-web"]) await api("PUT", `/sprites/${name}`, { config: { auto_idle: false, max_cpus: 2, max_ram_gb: 2 } });
-  await finish();
+  // The disk they were made from may be days old.
+  await code();
 }
 /** Once he's met someone, sending new code mustn't open the way back to the copies. */
 const toldAlready = async () => !DRY && (await exec("gary-original", "test -f ~/gary/once.json && echo told || echo not")).trim() === "told";
@@ -128,9 +134,11 @@ async function finish() {
   await check();
 }
 async function code() {
-  const done = await Promise.allSettled(NAMES.map(async (n) => { await policy(n, [{ include: "package-registries" }]); try { await sendCode(n); say(`code to ${n}`); } finally { await policy(n, [{ domain: "*", action: "deny" }]); } }));
+  // Stopped halfway, their doors would stay open.
+  process.once("SIGINT", () => { say("stopping, and shutting the doors"); void Promise.allSettled(NAMES.map((n) => policy(n, SHUT))).then((all) => { say(all.every((d) => d.status === "fulfilled") ? "shut. Run this again before 06:10, when the mold saves whatever is on its disk" : "some wouldn't shut. Run `check`"); process.exit(130); }); });
+  const done = await Promise.allSettled(NAMES.map(async (n) => { await policy(n, [{ include: "package-registries" }]); try { await sendCode(n); say(`code to ${n}`); } finally { await policy(n, SHUT); } }));
   const failed = done.flatMap((d, i) => (d.status === "rejected" ? [`${NAMES[i]}: ${(d.reason as Error).message}`] : []));
-  if (failed.length) throw new Error(`the code didn't reach everyone, so nothing was switched over\n${failed.join("\n")}`);
+  if (failed.length) throw new Error(`the code didn't reach everyone, so nothing was restarted. Some have it on their disks though, and the mold saves its disk at 06:10, so run this again before then\n${failed.join("\n")}`);
   await finish();
 }
 
@@ -152,6 +160,7 @@ async function check() {
     ["search", is("the porter looks people up in Pinecone", ask("gary-porter", "http://localhost:8083/status").then((t) => /"search":"pinecone"/.test(t)))],
     ["mold", is("the Gary mold is a mold", ask("gary-mold", "http://localhost:8081/health").then((t) => /"role":"mold"/.test(t)))],
     ["timetable", is("the mold has no timetable for its copies to inherit", api<{ automations?: unknown[] } | unknown[]>("GET", "/sprites/gary-mold/automations").then((m) => (Array.isArray(m) ? m : m.automations ?? []).length === 0))],
+    ["doors", Promise.all(NAMES.map(async (n) => ({ n, rules: (await api<{ rules?: unknown[] }>("GET", `/sprites/${n}/policy/network`)).rules }))).then((all) => { const open = all.filter((d) => JSON.stringify(d.rules?.map((r) => Object.entries(r as object).sort())) !== JSON.stringify(SHUT.map((r) => Object.entries(r).sort()))).map((d) => d.n); return [[!open.length, open.length ? `${open.join(", ")} can still reach the internet` : "all six have their doors shut"]]; })],
     ["internet", is("the page's computer can't reach the internet", ask("gary-web", "-o /dev/null -w '%{http_code}' https://example.com 2>&1").then((t) => /resolve host|refused|reset|000/i.test(t)))],
     ...wants.map(([n, who]): [string, Promise<Line[]>] => [`${n}'s connections`, connected(n).then((has) => { const lacks = who.filter((w) => !has.includes(w)); return [[!lacks.length, `${n} is connected to ${has.join(", ") || "nothing"}${lacks.length ? `, and needs ${lacks.join(" and ")}` : ""}`]]; })]),
     // Being allowed to use a connection says nothing about the key behind it. Listing models or indexes costs nothing.
@@ -171,8 +180,18 @@ async function people() { say(await exec("gary-porter", `cd ${APP} && ${NODE} de
 
 async function morning() { say(await exec("gary-original", `cd ${APP} && ${NODE} sprites/original/day.ts`)); }
 
-/** Links that skip the queue. Asking again prints the same ones, and sending new code keeps them. */
+const KEPT = new URL("../evals/private/kept/", import.meta.url).pathname;
+/** Git ignores this folder. Listeners' answers aren't in it: they can ask for those to be deleted, and a copy here wouldn't know. */
+async function keep() {
+  mkdirSync(KEPT, { recursive: true, mode: 0o700 });
+  for (const [n, f] of [["gary-web", "web/judge-links"], ["gary-web", "web/guesses.jsonl"], ["gary-web", "web/published.json"], ["gary-original", "gary/diary.jsonl"], ["gary-office", "office/takes.jsonl"], ["gary-office", "office/office.json"]] as const) {
+    const text = await exec(n, `cat ~/${f} 2>/dev/null || true`); if (!text) { say(`${n} has no ${f} yet`); continue; }
+    writeFileSync(join(KEPT, f.replace("/", "-")), text, { mode: 0o600 }); say(`kept ${f} from ${n}, ${text.trim().split("\n").length} lines`);
+  }
+}
+/** Links that skip the queue. Asking again prints the same ones, and sending new code keeps them. If the page's computer has none and we've kept some, those go back. */
 async function judges() {
+  const mine = join(KEPT, "web-judge-links"); if (!DRY && existsSync(mine) && (await exec("gary-web", "test -s ~/web/judge-links && echo has || echo none")).trim() === "none") { await put("gary-web", "/home/sprite/kept-links", mine); await exec("gary-web", "umask 077; cat ~/kept-links > ~/web/judge-links && rm -f ~/kept-links"); say("put the old links back"); }
   const names = ["fly", "box", "pinecone", "workos", "deepgram", "watch"];
   const kept = await exec("gary-web", `umask 077; touch ~/web/judge-links; for n in ${names.join(" ")}; do grep -q "^$n " ~/web/judge-links || echo "$n $(head -c 12 /dev/urandom | base64 | tr '+/' '-_')" >> ~/web/judge-links; done; cat ~/web/judge-links`), url = (await find("gary-web"))?.url;
   for (const l of kept.trim().split("\n")) { const [name, key] = l.split(" "); say(name === "watch" ? `for the hourly check, as the secret GARY_INVITE: ${key}` : `${name}: ${url}/#k=${key}`); }
@@ -205,7 +224,7 @@ async function once() {
   await api("POST", "/sprites/gary-original/checkpoint", { id: `told-${stamp()}` }); say("saved, and back to sleep");
 }
 
-const jobs: Record<string, () => Promise<unknown>> = { base, all, code, people, morning, once, check, listen, judges, open: () => door("public"), close: () => door("sprite") };
+const jobs: Record<string, () => Promise<unknown>> = { base, all, code, people, morning, once, keep, check, listen, judges, open: () => door("public"), close: () => door("sprite") };
 if (!jobs[what]) throw new Error(`no job called ${what}`);
 // Found out rather than remembered: sending new code without the flag used to be all it took to strike him dumb.
 if (!DRY && ["all", "code", "check"].includes(what)) {

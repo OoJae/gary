@@ -173,7 +173,7 @@ export class Visits {
       v.feed.push({ type: "sealed", people });
       v.told = v.anyone = true; const s = this.#starts.find((x) => x.visit === v.id); if (s) s.heard++;
       const rang = await this.#listen(v, pitch, code);
-      if (rang) await this.#wait(v);
+      if (rang) await this.#wait(v, code);
     } catch (e) { this.#broke(v, e, "Something went wrong with the computers. Nobody kept what you said. Tell him again."); }
     finally { clearInterval(awake); v.busy = false; v.lastSeen = this.#now(); if (v.linda) await this.#destroy(v, "linda"); if (v.over) await this.#clear(v); }
   }
@@ -196,8 +196,9 @@ export class Visits {
     return rang;
   }
 
-  async #wait(v: Visit) {
-    const res = await fetch(`${v.linda!.url}/choices`, { signal: AbortSignal.timeout(60_000) });
+  async #wait(v: Visit, code: string) {
+    const res = await fetch(`${v.linda!.url}/choices`, { headers: { "x-code": code }, signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) throw new Error(`Linda wouldn't say: ${res.status}`);
     let choices: Choice[] | null = null;
     for await (const e of readLines<LindaEvent>(res)) {
       if (e.type === "choice") v.feed.push({ type: "choice", index: e.index, sent: e.choice.sent, line: e.choice.line });

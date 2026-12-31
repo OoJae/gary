@@ -131,8 +131,8 @@ function file(req: IncomingMessage, _m: RegExpMatchArray, res: ServerResponse, p
 }
 
 const server = await serve("web", Number(process.env.PORT ?? 8080), {
-  "GET /healthz": async () => ({ json: { ok: true, porter: (await porter("/status").then((r) => r.ok).catch(() => false)) } }),
-  "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; full?: number | null; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, site: PUBLIC, search: s.search ?? "words", busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, full: s.full ?? null, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
+  "GET /healthz": async () => { const there = await porter("/status").then((r) => r.ok).catch(() => false); return { status: there ? 200 : 503, json: { ok: true, porter: there } }; },
+  "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; searchWorks?: boolean; full?: number | null; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, site: PUBLIC, search: s.search ?? "words", searchWorks: s.searchWorks ?? true, busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, full: s.full ?? null, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
   "POST /api/guess": async (req, _m, res) => {
     ownPage(req);
     const g = await readJson<{ round?: string; pick?: string } | null>(req, 500), round = String(g?.round), pick = String(g?.pick);

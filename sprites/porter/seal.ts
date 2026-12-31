@@ -17,6 +17,9 @@ async function look() {
   model ??= await mind(true).catch((e) => { log("nobody to ask who else the same help would fix", e); return null; });
 }
 await look();
+let failed = 0;
+/** False when the small search below has failed three times running, so somebody can be told. One miss is ordinary. */
+export const searchWorks = () => failed < 3;
 /**
  * Left quiet for a few minutes, the connector's link to Pinecone goes stale: the next search hangs for 15 seconds and fails, and so does
  * anything asked alongside it. The one after is quick. So the porter asks something small every 45 seconds, and is nearly always the one who waits.
@@ -25,7 +28,7 @@ await look();
 export function stayAwake(everyMs = 45_000) {
   const ask = async () => {
     await look(); if (!pinecone) return; const t = Date.now();
-    await pineconeSearch(pinecone, people, { timeoutMs: 20_000 }).near("who needs a hand", 1).catch((e) => log(`the small search failed after ${Date.now() - t} ms`, e));
+    await pineconeSearch(pinecone, people, { timeoutMs: 20_000 }).near("who needs a hand", 1).then(() => { failed = 0; }, (e) => { failed++; log(`the small search failed after ${Date.now() - t} ms`, e); });
   };
   void ask(); setInterval(() => void ask(), everyMs).unref();
 }

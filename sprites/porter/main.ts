@@ -7,7 +7,7 @@ import { LocalFleet, SpriteFleet, type Fleet } from "./fleet.ts";
 import { Newest } from "./newest.ts";
 import { Spares } from "./spares.ts";
 import { told } from "./told.ts";
-import { seal, searching, stayAwake } from "./seal.ts";
+import { seal, searching, searchWorks, stayAwake } from "./seal.ts";
 import { Visits } from "./visits.ts";
 
 const HOME = process.env.PORTER_HOME ?? "/home/sprite/porter";
@@ -37,7 +37,7 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { if (le
 const MOLD = process.env.MOLD_URL ?? (process.env.FLEET === "local" ? null : "http://gary--gary-mold.sprite.internal");
 const laneOf = (v: unknown) => (v === "judge" || v === "owner" ? v : "public" as const);
 await serve("porter", Number(process.env.PORT ?? 8083), {
-  "GET /status": async () => ({ json: { ...visits.status(), spares: fleet.waiting, search: searching(), once: await told(HOME), days: newest.days.slice(0, 3), limits: LIMITS } }),
+  "GET /status": async () => ({ json: { ...visits.status(), spares: fleet.waiting, search: searching(), searchWorks: searchWorks(), once: await told(HOME), days: newest.days.slice(0, 3), limits: LIMITS } }),
   // For the listening test. The page's computer has no connections, so the sound goes to the Gary mold, which can hear, and only the words come back.
   "POST /words": async (req) => {
     const audio = await readBody(req, LIMITS.pitchBytes);

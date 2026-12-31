@@ -30,7 +30,7 @@ if (what === "seal") {
   try {
     const linda = await fleet.copy("linda", name), send = async (path: string, body: unknown) => { const r = await fetch(`${linda.url}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) }); if (!r.ok) throw new Error(`${path} answered ${r.status}`); };
     await send("/five", { code, people: five.people }); await send("/voicemail", { code, text: given.voicemail, audio: null });
-    let choices: Choice[] | null = null; for await (const e of readLines<LindaEvent>(await fetch(`${linda.url}/choices`, { signal: AbortSignal.timeout(60_000) }))) { if (e.type === "done") choices = e.choices; if (e.type === "problem") throw new Error(e.message); }
+    let choices: Choice[] | null = null; for await (const e of readLines<LindaEvent>(await fetch(`${linda.url}/choices`, { headers: { "x-code": code }, signal: AbortSignal.timeout(60_000) }))) { if (e.type === "done") choices = e.choices; if (e.type === "problem") throw new Error(e.message); }
     if (!choices) throw new Error("Linda never decided");
     const v = tally(choices, five.yours), t = toldFrom(given, need, v, five.people.find((p) => p.id === v.sent)?.someone ?? "");
     await writeFile(`${HOME}/once.json`, JSON.stringify(t), { flag: "wx" }); console.log(JSON.stringify(t));
