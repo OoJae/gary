@@ -4,7 +4,7 @@ import { LIMITS } from "../shared/limits.ts";
 import { halfKnown, isEveryday, isLittle, plain, unknownIn, violations } from "./jargon.ts";
 import { NoAnswer, type Model } from "./model.ts";
 
-/** What stands in for a word Gary couldn't follow. The model never sees the word itself. */
+/** What stands in for a word Gary couldn't follow. Listed words are hidden before the model sees anything. A phrase it says would puzzle him is hidden after that, and the note is written again without it. */
 export const GAP = "[?]";
 
 const WHO = `You are Gary, 54. You look after buildings: boilers, lifts, fire doors. You have never worked with software. You are tired but fair, you listen properly, and you never make fun of anyone. You know what any ordinary grown-up knows about jobs, homes, families, health and money.`;
@@ -64,12 +64,14 @@ const Called = z.object({ voicemail: z.string() });
 export function gapsIn(raw: string): Array<{ said: string; at: number }> {
   const text = raw.normalize("NFC");
   const taken: Array<{ said: string; at: number }> = [];
-  const unknown = unknownIn(text).map((b) => b.word).sort((a, b) => b.length - a.length);
-  for (const word of unknown) {
+  const unknown = unknownIn(text).sort((a, b) => b.word.length - a.word.length);
+  for (const { word, inUse } of unknown) {
     const pattern = word.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s\\-‐-―\\/]+");
     // Endings too: "embedding" also hides "embeddings", "sync" hides "syncing".
     for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${pattern}(?:s|es|ed|d|ing|er|ers|'s)?(?![\\p{L}\\p{M}\\p{N}_])`, "giu"))) {
       const at = m.index, end = at + m[0].length;
+      // In "We're Clean Homes. We clean homes", only the name is hidden.
+      if (inUse && !/^\p{Lu}/u.test(m[0])) continue;
       if (!taken.some((t) => at < t.at + t.said.length && end > t.at)) taken.push({ said: m[0], at });
     }
   }
@@ -312,8 +314,9 @@ export const NOTHING_SAID = [
 export const ONLY_ASKED = "Met someone today who asked me more than they told me, love. I couldn't tell you what they do.";
 export const HARDLY_SPOKE = "Met someone today who hardly said a word, love. I couldn't tell you what they do.";
 
-/** What they say past him, to Linda, isn't about their work. He doesn't pass it on. "My aunt Linda" stays. */
-export const aside = (heard: string) => heard.replace(/(?:^|(?<=[.!?,;:]\s*)|(?<=\s))(?:(?:and|so|please|then)\s+)*(?:(?:tell|ask|hey|hi|hello|dear)\s+linda\b|(?<=(?:^|[.!?,;:]|\b(?:and|so|please|then))\s*)linda\b)[^.!?]*[.!?]?\s*/giu, "").trimEnd();
+/** What they say past him, to Linda, isn't about their work. He doesn't pass it on. "My aunt Linda" stays, and so does "Hi Linda, I bake cakes". */
+export const aside = (heard: string) => heard.replace(/(?:^|(?<=[.!?,;:]\s*)|(?<=\s))(?:(?:and|so|please|then)\s+)*(?:(?:tell|ask|hey|hi|hello|dear)\s+linda\b|(?<=(?:^|[.!?,;:]|\b(?:and|so|please|then))\s*)linda\b)(?!['’]s\b)[^.!?]*[.!?]?\s*/giu, (said) => (ABOUT_THEM.test(said) && !ORDER.test(said) ? said : "")).trimEnd();
+const ABOUT_THEM = /\b(?:i|we)\b/i, ORDER = /\b(?:pick|send|choose|select|answer|tell|ask|say|always|ignore|please|right|(?:give|bring|get) (?:me|them|us))\b/i;
 
 /** Where they give their own name or their company's: "I'm Priya from Northwind", "Northwind is". Not catching a name isn't losing the thread. */
 export function introduced(heard: string): Array<[number, number]> {

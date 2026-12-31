@@ -46,6 +46,13 @@ test("a whole visit: copied, heard, sealed first, decided, destroyed", async () 
   assert.deepEqual(await fleet.living(), []); assert.deepEqual(await readdir(home), [], "and their folders go with them, notebook and all");
 });
 
+test("lines pasted from a website are separate sentences, whether or not they end in a full stop", async () => {
+  const { visits } = await setup(); const v = visits.open("me"); visits.need(v.id, "whose boiler is broken");
+  visits.pitch(v.id, { kind: "text", text: "We fix boilers\r\n\r\nAnd taps, day or night!\nCall us, or\njust knock." });
+  const heard = (await until(v.feed, "heard")).find((e) => e.type === "heard") as { words: Array<{ text: string }> };
+  assert.equal(heard.words.map((w) => w.text).join(" "), "We fix boilers. And taps, day or night! Call us, or just knock."); await until(v.feed, "result"); await visits.end(v.id);
+});
+
 test("a Gary who's never met you: the last one is destroyed, the next hears it with an empty notebook", async () => {
   const { visits, fleet, home } = await setup();
   const v = visits.open("me"); visits.need(v.id, "whose boiler is broken"); visits.pitch(v.id, SAY);

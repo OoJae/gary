@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { unknownIn, violations, namesIn } from "./jargon.ts";
+import { withGaps } from "./gary.ts";
 
 const words = (t: string) => unknownIn(t).map((b) => b.word).sort();
 
@@ -64,4 +65,27 @@ test("an abbreviation he doesn't know is always caught, and the everyday ones ar
 
 test("a name made of everyday words doesn't take the word away from him", () => {
   assert.deepEqual(violations("told me all about their work", "We do Skilled Worker applications"), []);
+});
+
+test("a word in their name is hidden there, and heard where they use it", () => {
+  for (const [said, heard] of [
+    ["We're Clean Homes. We clean homes for busy families.", "We're [?]. We clean homes for busy families."],
+    ["I'm Mark. I mark exams.", "I'm [?]. I mark exams."],
+    ["Brightwater Window Cleaning keeps offices sparkling with streak-free glass cleaning.", "Brightwater [?] keeps offices sparkling with streak-free glass cleaning."],
+    ["We're The Bread Shed. We bake bread for the cafes in town.", "We're The [?]. We bake bread for the cafes in town."],
+  ] as const) assert.equal(withGaps(said), heard);
+  assert.deepEqual(violations("Met someone today who cleans homes for busy families.", "We're Clean Homes. We clean homes for busy families."), []);
+  // A trade word is still a trade word, in the name or out of it.
+  assert.equal(withGaps("We're Latency Labs. We fix latency for apps."), "We're [?]. We fix [?] for apps.");
+  assert.ok(violations("Met someone today who works at Clean Homes.", "We're Clean Homes. We clean homes.").length > 0, "he still can't say the name");
+});
+
+test("a job with capitals is still a job, and so is a line where every word has one", () => {
+  for (const t of ["I'm a Teacher.", "I'm a Registered Nurse.", "I'm a Self-Employed Electrician.", "I'm a Dog Walker and I also feed cats.", "Quality Plumbing And Heating For Leeds Homes"]) assert.deepEqual(unknownIn(t), [], t);
+  assert.equal(withGaps("We're a Vector Database for AI Agents"), "We're a [?] for [?]");
+  assert.deepEqual(namesIn("I'm a Zapier partner"), ["zapier"]);
+});
+
+test("faiths, languages, illnesses and shops everybody knows aren't names he has to ask about", () => {
+  for (const t of ["I run a Jewish bakery.", "I look after people with Alzheimer's.", "I teach Maths and Russian in Bristol.", "I'm an Amazon driver.", "I mend iPhones.", "I'm a tattooist."]) assert.deepEqual(unknownIn(t), [], t);
 });

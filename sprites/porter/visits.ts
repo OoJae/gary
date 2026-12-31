@@ -132,7 +132,7 @@ export class Visits {
     if (v.five || v.needed) throw new Refused(409, "You've already said who needs you. It can't be changed now.");
     if (clean.split(" ").length < 2) throw new Refused(400, "Say a bit more. Someone who…");
     if (inTrouble(clean)) throw new Refused(400, HELP);
-    if (notEnglish(clean)) throw new Refused(400, "Linda only speaks English, sorry. Try it in English.");
+    if (notEnglish(clean)) throw new Refused(400, "His wife only speaks English, sorry. Try it in English.");
     if (clean.length > this.#L.needChars || clean.split(" ").length > this.#L.needWords) throw new Refused(400, "A bit shorter, please.");
     if (this.#o.refuse?.(clean)) throw new Refused(400, "Not that one, thanks.");
     v.needed = clean; void this.#maybeStart(v);
@@ -145,7 +145,8 @@ export class Visits {
   }
   #fit(p: Pitch): Pitch {
     if (p.kind === "text") {
-      const t = visible(p.text).replace(/\s+/g, " ").trim();
+      // Pasted from a website, a line often ends without a full stop. The next one is still a new sentence.
+      const t = visible(p.text).replace(/([^\s.!?,;:…-])[ \t]*[\r\n]\s*(?=\p{Lu})/gu, "$1. ").replace(/\s+/g, " ").trim();
       if (inTrouble(t)) throw new Refused(400, HELP);
       if (notEnglish(t)) throw new Refused(400, "Gary only speaks English, sorry. Try it in English.");
       if (t.split(" ").length < 3) throw new Refused(400, "Tell him a bit more than that.");

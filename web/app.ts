@@ -233,7 +233,7 @@ async function result(yours: string) {
   // First the card that was yours, on her board. Then what it came to.
   board?.mark(yours, "yours", "Yours"); $("call-title").textContent = outcome(s); await wait(calm ? 0 : 1500);
   const all = strips(), box = $("result"), lost = all.some((x) => x.strip.said.some((p) => p.lost)); $("slip").hidden = true;
-  box.replaceChildren(...all.map((x) => strip(x.strip, all.length > 1 ? x.name : "")), ...(lost ? [make("p", "Crossed-out words never reached her.", "small key")] : []), actions(s, v, yours)); box.hidden = false;
+  box.replaceChildren(...all.map((x) => strip(x.strip, all.length > 1 ? x.name : "")), ...(lost ? [make("p", "Crossed-out parts didn’t get through to her, as near as we can tell.", "small key")] : []), actions(s, v, yours)); box.hidden = false;
   $("call").scrollIntoView({ block: "start" });
 }
 function actions(s: Strip, v: Verdict, yours: string) {

@@ -9,7 +9,8 @@ import type { Model } from "./model.ts";
 export interface PeopleSearch { near(someone: string, count: number): Promise<Array<{ person: Person; score: number }>> }
 
 const LITTLE = new Set("a an and are at be been but by can can't cannot could do does doesn't don't every for from get gets go goes got had has hasn't have her him his how if in into is isn't it it's its just keep keeps know knows never no nobody not of off on one or out own she she's so some someone that the their them there they this to up wants was were what when where which who who's whose will with without won't would you your needs nothing always all more than since still been being before after about just really very much many any every".split(" "));
-const stem = (w: string) => w.replace(/('s|ies|es|s|ing|ed|er|ly|e|y)$/, "");
+/** The plural first, then the ending, or "boilers" and "boiler" would be strangers. */
+const stem = (w: string) => w.replace(/'s$/, "").replace(/ies$/, "y").replace(/es$|(?<![su])s$/, "").replace(/(ing|ed|er|ly|e|y)$/, "");
 export const bag = (text: string) => new Set(plain(text).split(" ").filter((w) => w.length > 2 && !LITTLE.has(w)).map(stem));
 
 export function overlap(a: string, b: string): number {

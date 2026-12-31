@@ -5,7 +5,7 @@ import type { PeopleSearch } from "./neighbours.ts";
 /**
  * Linda's people live in Pinecone, as plain text that Pinecone turns into meaning itself.
  * The visitor's line goes in, and the people whose problems sit closest come out.
- * Those make the hardest wrong answers. Without them, telling the right one apart is too easy.
+ * Those make a list that belongs together. They don't make it harder: on trade talk she scored about the same with four picked at random.
  */
 export const INDEX = "gary-people", NAMESPACE = "people", MODEL = "multilingual-e5-large";
 const HEADERS = { "content-type": "application/json", "x-pinecone-api-version": "2026-10" };

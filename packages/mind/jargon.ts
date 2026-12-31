@@ -41,7 +41,8 @@ const homographs = Object.entries(file.homographs.words).map(([word, patterns]) 
 const TECH_PIECES = /^(web|data|cloud|cyber|micro|crypto|block|dev|code|soft|hyper|multi|auto|meta|tele|nano|info|git|api|bot)|(bot|ware|base|ops|chain|stack|hook|script|tech)$/;
 
 export type Why = "term" | "phrase" | "second meaning" | "rare" | "name";
-export interface Banned { word: string; why: Why }
+/** `inUse`: it's in somebody's name, and they also said it as an ordinary word. "We're Clean Homes. We clean homes." */
+export interface Banned { word: string; why: Why; inUse?: true }
 
 /** Lower case, straight apostrophes, hyphens as spaces, no other punctuation. Letters of every alphabet are kept. */
 export function plain(text: string): string {
@@ -92,14 +93,22 @@ const isOrdinary = (w: string) => ordinary.has(w) || (w.endsWith("s") && ordinar
 
 /** Company and product names: capitals that aren't the start of a sentence, CamelCase, web addresses, and listed brands. */
 export function namesIn(text: string): string[] {
-  const found = new Set<string>();
+  const found = new Set<string>(), all = text.split(/\s+/).filter((t) => /\p{L}/u.test(t));
+  // "Quality Plumbing For Leeds Homes": when nearly every word has a capital, a capital tells him nothing.
+  const titled = all.length > 4 && all.filter((t) => /^\P{L}*\p{Lu}/u.test(t)).length > all.length * 0.7;
   for (const sentence of text.replace(/[’‘]/g, "'").split(/(?<=[.!?])\s+/)) {
+    let job = false;
     sentence.split(/\s+/).forEach((raw, i) => {
       const token = raw.replace(/^[^\p{L}\p{N}_]+|[^\p{L}\p{N}_]+$/gu, "").replace(/'s$/, "");
       if (!token) return;
       const lower = token.toLowerCase();
+      // "I'm a Teacher", "a Dog Walker": people give their own job a capital. A name doesn't come after "a".
+      if (/^an?$/i.test(token)) { job = true; return; }
+      job &&= /^[A-Z][a-z]+(?:-[A-Za-z][a-z]+)*$/.test(token);
+      if (LITTLE.has(lower) || ((job || titled) && !brands.has(token) && plain(lower).split(" ").every((w) => !rare(w)))) return;
+      if (allowedNames.has(lower)) return;
       if (/^[\w-]+\.(com|io|ai|dev|app|co|org|net|sh)$/i.test(token) || /^[a-z]+[A-Z]\w*$/.test(token) || /^[A-Z][a-z]+[A-Z]\w*$/.test(token)) { found.add(lower); return; }
-      if (allowedNames.has(lower) || isOrdinary(lower) || PLACES.has(lower) || PLACES.has(lower.replace(/s$/, ""))) return;
+      if (isOrdinary(lower) || PLACES.has(lower) || PLACES.has(lower.replace(/s$/, ""))) return;
       if (/^[A-Z][a-z]/.test(token) && (i > 0 || (brands.has(token) && !/^(target|orange|shell|front|square|signal|segment|monday|bubble|render|fly|box|zoom)$/i.test(token)))) found.add(lower);
       // "Box keeps your files": a listed brand opening a sentence as its subject.
       else if (i === 0 && brands.has(token) && /^\w+ (is|keeps|helps|lets|makes|gives|does|has|stores|turns|runs|builds|provides)\b/.test(sentence)) found.add(lower);
@@ -128,16 +137,19 @@ export function unknownIn(text: string): Banned[] {
   // Capital letters standing for something: he'd have to ask, unless it's one everybody uses. Not when it's all in capitals.
   const tokens = text.replace(/[’‘]/g, "'").split(/[^\p{L}\p{N}&']+/u).filter(Boolean), shouting = tokens.filter((t) => t.length > 1 && t === t.toUpperCase()).length > tokens.length / 2 && tokens.length > 4;
   if (!shouting) for (const t of tokens) if (/^[A-Z][A-Z&\d]{1,5}(s|'s)?$/.test(t)) { const w = t.toLowerCase().replace(/'s$/, ""); if (!isOrdinary(w) && !isOrdinary(w.replace(/s$/, "")) && !PLACES.has(w)) out.set(w, "rare"); }
-  const names = new Set(namesIn(text));
-  for (const n of names) out.set(n, "name");
+  const names = new Set(namesIn(text)), inUse = new Set(names.size ? spokenPlainly(text) : []), both = (n: string) => roots(n).some((r) => inUse.has(r));
+  for (const n of names) if (!out.has(n)) out.set(n, "name");
   for (const word of flat.trim().split(" ")) {
     const w = word.replace(/^'+|'+$/g, "");
-    if (!w || isOrdinary(w) || names.has(w) || PLACES.has(w) || PLACES.has(w.replace(/s$/, ""))) continue;
+    if (!w || isOrdinary(w) || (names.has(w) && !both(w)) || PLACES.has(w) || PLACES.has(w.replace(/s$/, ""))) continue;
     if (anyRoot(w, terms)) out.set(w, "term");
-    else if (rare(w) && !file.homographs.words[w]) out.set(w, "rare");
+    else if (rare(w) && !file.homographs.words[w] && !anyRoot(w, allowedNames)) out.set(w, "rare");
   }
-  return [...out].map(([word, why]) => ({ word, why }));
+  return [...out].map(([word, why]) => (why === "name" && both(word) ? { word, why, inUse: true } : { word, why }));
 }
+
+/** Every word said without a capital, in each of its forms. */
+const spokenPlainly = (text: string) => text.replace(/[’‘]/g, "'").split(/[^\p{L}\p{M}\p{N}']+/u).filter((t) => t && t === t.toLowerCase()).flatMap(roots);
 
 /**
  * Everything in `said` that Gary may not say, given what the stranger's words meant in `heard`.
@@ -147,7 +159,8 @@ export function violations(said: string, heard: string, puzzled: string[] = []):
   const bad = new Set(unknownIn(said).filter((b) => b.why !== "name").map((b) => b.word));
   const flat = ` ${plain(said)} `;
   const tokens = flat.trim().split(" ");
-  for (const { word } of unknownIn(heard)) {
+  for (const { word, inUse } of unknownIn(heard)) {
+    if (inUse) continue;
     if (word.includes(" ")) { if (flat.includes(` ${word} `)) bad.add(word); continue; }
     // "Skilled Worker" is a name he doesn't know. That doesn't stop him saying "work".
     const banned = new Set(roots(word).filter((r) => r === word || !everyday.has(r)));

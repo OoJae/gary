@@ -14,10 +14,12 @@ Gary met a stranger today who does something for a living. You know five people,
 - Gary has never seen your list. If your line mentions the person, say what's wrong ("the one with the flooded kitchen"). The trouble is theirs, not Gary's, and the list is all you know about them: don't make them a friend, a neighbour or family.`;
 
 const PLACE = /\b(?:number|person|option|choice)\s+(?:one|two|three|four|five|[1-5])\b|(?:#|\bno\.\s?)[1-5]\b|\b(?:first|second|third|fourth|fifth|last)\s+(?:one|person)\b/i;
-const KIN = /\b(?:your|our|my)\s+(?:[\w'’-]+\s+){0,3}?(neighbour|neighbor|friend|cousin|sister|brother|aunt|uncle|mate|colleague|mum|dad|mother|father|niece|nephew|daughter|son)s?\b/i;
+const KIN = /\b(?:your|our|my)\s+(?:[\w'’-]+\s+){0,3}?(neighbour|neighbor|friend|cousin|sister|brother|aunt|uncle|mate|colleague|mum|dad|mother|father|niece|nephew|daughter|son|gran|grandma|grandad)s?\b/i;
+/** She's his wife, so "your wife's speech is starting to slur" would be about her. */
+const HERSELF = /\byour (?:wife|husband)\b/i;
 /** The order changes every time and nobody else sees it, so "number three" means nothing to whoever reads her line. Nor does a friend she made up. */
 export function oddLine(line: string, known: string): boolean {
-  const kin = line.match(KIN)?.[1]; return PLACE.test(line) || (!!kin && !known.toLowerCase().includes(kin.toLowerCase()));
+  const kin = line.match(KIN)?.[1]; return PLACE.test(line) || HERSELF.test(line) || (!!kin && !known.toLowerCase().includes(kin.toLowerCase()));
 }
 
 const Pick = z.object({ send: z.string(), line: z.string() });
