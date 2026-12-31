@@ -125,7 +125,7 @@ function prompt(w: Why, words = "") {
   $("ours").hidden = w !== "first"; at("pitch"); $("pitch").focus({ preventScroll: true });
 }
 /** For anyone who'd rather watch than think of something: the made-up job from the front page, told to a real Gary. */
-$("ours").addEventListener("click", () => { $<HTMLTextAreaElement>("pitch").value = "I’m a canine hydrotherapist. Underwater treadmill mainly, post-op TPLOs and FHOs, plus weight management for the OA dogs, all on vet referral."; $<HTMLTextAreaElement>("need").value = "whose Labrador had its leg operated on and still won’t put it down"; count(); $("pitch-send").focus(); });
+$("ours").addEventListener("click", () => { clearTrouble(); $<HTMLTextAreaElement>("pitch").value = "I’m a canine hydrotherapist. Underwater treadmill mainly, post-op TPLOs and FHOs, plus weight management for the OA dogs, all on vet referral."; $<HTMLTextAreaElement>("need").value = "whose Labrador had its leg operated on and still won’t put it down"; count(); $("pitch-send").focus(); });
 function count() { const n = $<HTMLTextAreaElement>("pitch").value.trim().split(/\s+/).filter(Boolean).length, max = status.limits.pitchWords; $("pitch-count").textContent = n ? `${n} of ${max} words${n > max ? ". He’ll only hear the first " + max : ""}` : `${max} words at most`; $("pitch-count").classList.toggle("over", n > max); }
 $("pitch").addEventListener("input", count);
 for (const id of ["pitch", "need"]) { $(id).addEventListener("input", here); $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter" && !(e as KeyboardEvent).shiftKey) { e.preventDefault(); $<HTMLFormElement>(`${id}-form`).requestSubmit(); } }); }
