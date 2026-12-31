@@ -1,0 +1,56 @@
+# A recording of Gary on GitHub's computers, for when his own are off. Made again whenever the front page changes.
+# Switch Pages on first, with GitHub Actions as its source, or this fails. It's skipped in any copy without a variable GARY_URL (the site).
+# To make it again by hand, use "Run workflow", not "Re-run all jobs".
+name: Spare page
+on:
+  push:
+    branches: [main]
+    paths:
+      - web/**
+      - packages/shared/strip.ts
+      - deploy/spare.ts
+      - sprites/web/spare.test.ts
+      - package-lock.json
+      - .github/workflows/spare.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: spare
+jobs:
+  make:
+    if: vars.GARY_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/configure-pages@v6
+        id: pages
+      # Only the fonts are needed, so nothing that's installed gets to run.
+      - run: npm ci --ignore-scripts
+      - run: node --test sprites/web/spare.test.ts
+      - run: node deploy/spare.ts spare "$GARY_URL" "$HERE"
+        env:
+          GARY_URL: ${{ vars.GARY_URL }}
+          HERE: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: spare
+  publish:
+    needs: make
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.put.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: put

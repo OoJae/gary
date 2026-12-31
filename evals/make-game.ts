@@ -57,7 +57,7 @@ const out = ids.map((id, i) => {
     yours: re(r.five.yours),
     choices,
     right: r.h.verdict.right,
-    next: next ? (next.split("-")[0] === id.split("-")[0] ? "Now hear it said plainly" : "One more") : "",
+    next: next ? (next.split("-")[0] === id.split("-")[0] ? "Now try it in plain words" : "One more") : "",
   };
 });
 writeFileSync(new URL("../web/game.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
