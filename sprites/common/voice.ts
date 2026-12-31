@@ -10,12 +10,13 @@ export async function listen(audio: Buffer, type: string): Promise<HeardWord[]> 
   const base = await connector("deepgram");
   if (!base) throw new NoVoice("no speech service on this computer");
   const q = new URLSearchParams({ model: "nova-3", smart_format: "true", punctuate: "true", mip_opt_out: "true" });
-  const res = await fetch(`${base}/v1/listen?${q}`, { method: "POST", headers: { "content-type": type }, body: new Uint8Array(audio), signal: AbortSignal.timeout(15_000) });
-  // No credit, or a key that's refused. Typing still works, so say that.
-  if ([401, 402, 403].includes(res.status)) throw new NoVoice(`speech to text answered ${res.status}`);
+  const send = () => fetch(`${base}/v1/listen?${q}`, { method: "POST", headers: { "content-type": type }, body: new Uint8Array(audio), signal: AbortSignal.timeout(15_000) }).catch((e) => { throw new NoVoice(`speech to text: ${(e as Error).message}`); });
+  let res = await send();
+  if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 600)); res = await send(); }
   // A recording that can't be opened has nothing in it to hear.
   if (res.status === 400 || res.status === 415) return [];
-  if (!res.ok) throw new Error(`speech to text answered ${res.status}`);
+  // No credit, a key that's refused, or a bad day. Typing still works, so say that.
+  if (!res.ok) throw new NoVoice(`speech to text answered ${res.status}`);
   const body = (await res.json()) as { results?: { channels?: Array<{ alternatives?: Array<{ words?: Array<{ word: string; punctuated_word?: string; start: number; end: number }> }> }> } };
   return (body.results?.channels?.[0]?.alternatives?.[0]?.words ?? []).map((w) => ({ text: w.punctuated_word ?? w.word, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000) }));
 }

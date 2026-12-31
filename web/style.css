@@ -152,6 +152,7 @@ footer{background:var(--dado-2);color:#dfe8e0;padding-block:26px;font-size:15px}
 .heard li.none{color:#55625a}
 .heard li.next{color:var(--soft);font-size:18px}
 .problem{margin-top:18px;background:var(--ink);color:#fff;padding:14px 18px 11px;border-radius:6px;font-weight:600;max-width:34em}
+.problem a{color:inherit}
 .actions{margin:26px 0 0}
 
 /* The listening test: one sheet of paper on the office wall */

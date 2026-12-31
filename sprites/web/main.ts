@@ -171,6 +171,9 @@ const server = await serve("web", Number(process.env.PORT ?? 8080), {
   "HEAD /.*": file,
 });
 
+// Nobody needs a minute to send ten seconds of sound. The office takes long memos from a phone, so it waits as long as it likes.
+if (!office) server.requestTimeout = 60_000;
+
 // A second door that only the office may knock on. The public address doesn't lead here.
 if (!office && process.env.COUNTER_PORT) await serve("counter", Number(process.env.COUNTER_PORT), {
   "PUT /published": async (req) => {
@@ -192,6 +195,8 @@ server.on("upgrade", async (req, socket, head) => {
     const r = await porter(`/visits/${m[1]}/screens`); if (!r.ok) return no("404 Not Found");
     const url = ((await r.json()) as Record<string, string | null>)[m[2]!]; if (!url) return no("404 Not Found");
     const screen = new WebSocket(url, ["binary"], { handshakeTimeout: 8000, perMessageDeflate: false });
+    // However it ends, even if they're turned away below, his screen is let go of too.
+    socket.once("close", () => screen.close());
     // The screen speaks first, sometimes in the same breath as opening. Listen before waiting, or its greeting is lost.
     const early: Buffer[] = []; const hold = (d: Buffer) => early.push(d); screen.on("message", hold);
     await new Promise<void>((ok, bad) => { screen.once("open", ok); screen.once("error", bad); });

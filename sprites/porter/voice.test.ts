@@ -53,6 +53,7 @@ test("if she can't make out his voice, she reads the message instead", async () 
 });
 test("a spoken threat is turned away, and so is silence", async () => {
   const rude = await say("I'm going to kill you all right now"); assert.ok(!rude.some((e) => e.type === "heard" || e.type === "voicemail")); const last = rude.at(-1)!; assert.ok(last.type === "problem" && /that sort of talk/.test(last.message));
+  const low = await say("I lost my job and I want to end my life"); assert.ok(!low.some((e) => e.type === "heard" || e.type === "voicemail")); const help = low.at(-1)!; assert.ok(help.type === "problem" && /116 123/.test(help.message));
   const few = (await say("Weekend.")).at(-1)!; assert.ok(few.type === "problem" && /All I caught was “Weekend”/.test(few.message));
   dg.broken = true; const torn = (await say("anything at all")).at(-1)!; dg.broken = false; assert.ok(torn.type === "problem" && /couldn't hear/.test(torn.message));
   const quiet = (await say("")).at(-1)!; assert.ok(quiet.type === "problem" && /couldn't hear/.test(quiet.message));

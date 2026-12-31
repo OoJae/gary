@@ -16,7 +16,8 @@ test("he can be told once, the five are sealed once, and nothing of his reaches 
   try {
     await writeFile(file, JSON.stringify({ need: "whose boiler has packed up" }));
     const s = await run("../porter/once.ts", ["seal", file], env); assert.equal(s.code, 0, s.err); assert.equal(s.out.trim().split("\n").length, 5);
-    assert.notEqual((await run("../porter/once.ts", ["seal", file], env)).code, 0, "no choosing easier people");
+    assert.equal((await run("../porter/once.ts", ["seal", file], env)).out, s.out, "running it again after a hiccup changes nothing");
+    await writeFile(file, JSON.stringify({ need: "whose dog limps" })); assert.notEqual((await run("../porter/once.ts", ["seal", file], env)).code, 0, "no choosing easier people");
     await writeFile(file, JSON.stringify({ words: "I fix leaking pipes and broken boilers. I come out at weekends." }));
     const told = await run("./once.ts", [file], env); assert.equal(told.code, 0, told.err); const once = JSON.parse(told.out.trim()); assert.match(once.voicemail, /^Met someone today/);
     const twice = await run("./once.ts", [file], env); assert.equal(twice.code, 3); assert.match(twice.err, /already been told/);

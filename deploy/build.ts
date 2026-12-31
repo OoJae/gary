@@ -149,6 +149,7 @@ async function check() {
     ["page", is("the page answers and can reach the porter", ask("gary-web", "http://localhost:8080/healthz").then((t) => /"ok":true.*"porter":true/.test(t)))],
     ["counter", is("the office can reach the counter, and it only takes deliveries", ask("gary-office", "http://counter--gary-web.sprite.internal/api/takes").then((t) => /nothing here/.test(t)))],
     ["office", outside("gary-office").then((c) => [[/^(302|303|307|401|403)$/.test(c), c === "0" ? "the office didn't answer from here, so whether strangers can open it is unknown" : "strangers can't open the office"]])],
+    ["search", is("the porter looks people up in Pinecone", ask("gary-porter", "http://localhost:8083/status").then((t) => /"search":"pinecone"/.test(t)))],
     ["mold", is("the Gary mold is a mold", ask("gary-mold", "http://localhost:8081/health").then((t) => /"role":"mold"/.test(t)))],
     ["timetable", is("the mold has no timetable for its copies to inherit", api<{ automations?: unknown[] } | unknown[]>("GET", "/sprites/gary-mold/automations").then((m) => (Array.isArray(m) ? m : m.automations ?? []).length === 0))],
     ["internet", is("the page's computer can't reach the internet", ask("gary-web", "-o /dev/null -w '%{http_code}' https://example.com 2>&1").then((t) => /resolve host|refused|reset|000/i.test(t)))],
@@ -187,15 +188,19 @@ async function listen() {
   say(`send people this link: ${(await find("gary-web"))?.url}/listen#k=${key}`);
 }
 
-/** His last morning has already gone to the copies. From here on, nothing of his does. */
+/**
+ * His last morning has already gone to the copies. From here on, nothing of his does.
+ * If it stops halfway, run it again with the same words. Whatever has happened already stays as it was, and it carries on from there.
+ */
 async function once() {
   if (!o.words || !o.need) throw new Error("what do you do (--words), and who needs you (--need)?");
   const dir = mkdtempSync(join(tmpdir(), "gary-once-")), hand = async (name: string, body: unknown) => { const f = join(dir, "x.json"); writeFileSync(f, JSON.stringify(body)); await put(name, "/home/sprite/once-in.json", f); };
-  if (!DRY && (await exec("gary-original", "test -f ~/gary/once.json && echo told || echo not")).trim() === "told") throw new Error("he's already been told. That was the deal");
+  if (!DRY && (await exec("gary-porter", "test -f ~/porter/once.json && echo done || echo not")).trim() === "done") throw new Error("he's already been told, and she's already chosen. That was the deal");
   await hand("gary-porter", { need: o.need }); say(`Linda's five, sealed:\n${await exec("gary-porter", `cd ${APP} && ${NODE} sprites/porter/once.ts seal /home/sprite/once-in.json`)}`);
   // A bad morning after this could reach every copy, so the way out is closed before he's told.
   await remove("/sprites/gary-original/automations/morning"); await remove("/service-grants/home/original-to-gary"); say("he can't reach the copies any more");
-  await hand("gary-original", { words: o.words }); const said = await exec("gary-original", `cd ${APP} && ${NODE} sprites/original/once.ts /home/sprite/once-in.json`); if (DRY) return; say(said);
+  let said = DRY ? "" : await exec("gary-original", "cat ~/gary/once.json 2>/dev/null || true"); if (said.trim()) say("he's been told already, so only his wife is left. What he heard is below");
+  else { await hand("gary-original", { words: o.words }); said = await exec("gary-original", `cd ${APP} && ${NODE} sprites/original/once.ts /home/sprite/once-in.json`); } if (DRY) return; say(said);
   await hand("gary-porter", JSON.parse(said.trim().split("\n").at(-1)!)); say(await exec("gary-porter", `cd ${APP} && ${NODE} sprites/porter/once.ts decide /home/sprite/once-in.json`));
   await api("POST", "/sprites/gary-original/checkpoint", { id: `told-${stamp()}` }); say("saved, and back to sleep");
 }

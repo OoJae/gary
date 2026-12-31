@@ -1,6 +1,6 @@
 /**
  * Which saved Gary the copies are made from. Each morning the mold saves a new one with the original's day on it.
- * The porter tries one copy of it first, and only switches if that copy wakes up with the right day on its desk.
+ * The porter tries one copy of it first, and only switches if that copy wakes up with the right day on its desk. Three tries, an hour apart.
  */
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -30,7 +30,7 @@ export class Newest {
     // New code is saved with whatever day was on the desk, and the mold forgets its own save. So this day is already in use.
     if (!saved && d && this.#kept.id === this.#o.first && d.date > (this.#kept.days[0]?.date ?? "")) { this.#remember(d); await this.#save(); return `the diary for ${d.date} came with the new code`; }
     if (!saved || !d || saved.date !== d.date || !/^[\w.-]{1,64}$/.test(saved.id)) return "nothing new";
-    if (saved.id === this.#kept.id) return "nothing new"; if (this.#kept.bad.includes(saved.id)) return `${saved.id} didn't work before`;
+    if (saved.id === this.#kept.id) return "nothing new"; if (this.#kept.bad.filter((id) => id === saved.id).length >= 3) return `${saved.id} didn't work before`;
     const name = `${COPY_PREFIX}${randomBytes(3).toString("hex")}-gary`;
     try {
       const copy = await this.#o.fleet.copy("gary", name, saved.id), woke = (await (await fetch(`${copy.url}/health`, { signal: AbortSignal.timeout(10_000) })).json()) as { today?: string };

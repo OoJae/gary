@@ -4,6 +4,7 @@ import type { Choice, Person, SealedFive } from "../../packages/shared/types.ts"
 import type { LindaEvent, VisitEvent } from "../../packages/shared/messages.ts";
 import { LIMITS } from "../../packages/shared/limits.ts";
 import { notEnglish, visible } from "../../packages/shared/english.ts";
+import { HELP, inTrouble } from "../../packages/shared/refuse.ts";
 import { tally } from "../../packages/mind/linda.ts";
 import { Feed, readLines, Refused } from "../common/server.ts";
 import { COPY_PREFIX } from "../common/self.ts";
@@ -101,6 +102,7 @@ export class Visits {
     const v = this.get(visitId); const clean = visible(someone).replace(/\s+/g, " ").trim().replace(/^someone\s+/i, "").replace(/[.!]+$/, "");
     if (v.five || v.needed) throw new Refused(409, "You've already said who needs you. It can't be changed now.");
     if (clean.split(" ").length < 2) throw new Refused(400, "Say a bit more. Someone who…");
+    if (inTrouble(clean)) throw new Refused(400, HELP);
     if (notEnglish(clean)) throw new Refused(400, "Linda only speaks English, sorry. Try it in English.");
     if (clean.length > this.#L.needChars || clean.split(" ").length > this.#L.needWords) throw new Refused(400, "A bit shorter, please.");
     if (this.#o.refuse?.(clean)) throw new Refused(400, "Not that one, thanks.");
@@ -115,6 +117,7 @@ export class Visits {
   #fit(p: Pitch): Pitch {
     if (p.kind === "text") {
       const t = visible(p.text).replace(/\s+/g, " ").trim();
+      if (inTrouble(t)) throw new Refused(400, HELP);
       if (notEnglish(t)) throw new Refused(400, "Gary only speaks English, sorry. Try it in English.");
       if (t.split(" ").length < 3) throw new Refused(400, "Tell him a bit more than that.");
       if (t.length > this.#L.pitchChars) throw new Refused(400, "That's too long. Ten seconds' worth.");
@@ -128,6 +131,8 @@ export class Visits {
   async #maybeStart(v: Visit) {
     if (v.busy || v.over || !v.gary || !v.linda || !v.pitched || !v.needed) return;
     v.busy = true; const pitch = v.pitched; v.pitched = null;
+    // A Sprite nobody has asked for anything goes to sleep after 30 seconds, and on some of Fly's machines she'd wake up without her five.
+    const awake = setInterval(() => void (v.linda && fetch(`${v.linda.url}/health`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.text()).catch(() => {})), 12_000);
     try {
       const code = randomBytes(16).toString("hex");
       // Sealed first, without looking at the pitch. From here the answer can't change.
@@ -140,7 +145,7 @@ export class Visits {
       const rang = await this.#listen(v, pitch, code);
       if (rang) await this.#wait(v);
     } catch (e) { this.#broke(v, e, "Something went wrong with the computers. Nobody kept what you said. Tell him again."); }
-    finally { v.busy = false; v.lastSeen = this.#now(); if (v.linda) await this.#destroy(v, "linda"); if (v.over) await this.#clear(v); }
+    finally { clearInterval(awake); v.busy = false; v.lastSeen = this.#now(); if (v.linda) await this.#destroy(v, "linda"); if (v.over) await this.#clear(v); }
   }
 
   #send(c: Copy, path: string, body: unknown) { return fetch(`${c.url}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) }); }
@@ -227,16 +232,21 @@ export class Visits {
     if (mine && this.#starts.filter((s) => s.visitor === v.visitor && s.at > hour && s.free).length < 3) mine.free = true;
   }
 
-  /** Every few seconds: end quiet and overdue visits, then destroy any copy nobody owns. */
-  async sweep() {
+  #sweeping: Promise<void> | null = null;
+  /** Every few seconds: end quiet and overdue visits, then destroy any copy nobody owns. One at a time, however slow Fly is today. */
+  sweep(): Promise<void> { return (this.#sweeping ??= this.#sweep().finally(() => { this.#sweeping = null; })); }
+  async #sweep() {
     const now = this.#now();
     for (const v of [...this.#visits.values()]) {
       const quiet = !v.busy && v.watchers === 0 && now - v.lastSeen > this.#L.quietMs;
       const idle = !v.busy && now - v.lastSeen > this.#L.idleMs && v.gary !== null;
-      if (quiet || idle || now - v.startedAt > this.#L.copyMaxMs) { v.over = true; if (!v.busy || now - v.startedAt > this.#L.copyMaxMs) await this.#clear(v); }
+      // Nobody is cut off in the middle of a call. One that's still going after three more minutes is stuck.
+      const old = now - v.startedAt > this.#L.copyMaxMs + (v.busy ? 180_000 : 0);
+      if (quiet || idle || old) { v.over = true; await this.#clear(v); }
     }
     const owned = new Set([...this.#visits.values()].flatMap((v) => [v.gary?.name, v.linda?.name, v.next?.name]));
-    for (const c of await this.#o.fleet.living()) if (!owned.has(c.name) && now - c.madeAt > 45_000) await this.#o.fleet.destroy(c.name).catch((e) => console.error(`[porter] sweep: ${(e as Error).message.slice(0, 160)}`));
+    const lost = (await this.#o.fleet.living()).filter((c) => !owned.has(c.name) && now - c.madeAt > 45_000);
+    await Promise.all(lost.map((c) => this.#o.fleet.destroy(c.name).catch((e) => console.error(`[porter] sweep: ${(e as Error).message.slice(0, 160)}`))));
   }
   async closeAll() { for (const v of [...this.#visits.values()]) { v.over = true; await this.#clear(v); } await Promise.allSettled([...this.#coming]); for (const c of await this.#o.fleet.living()) await this.#o.fleet.destroy(c.name).catch(() => {}); }
 }

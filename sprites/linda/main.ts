@@ -12,7 +12,7 @@ import { listen, speak } from "../common/voice.ts";
 import { mind } from "../common/mind.ts";
 
 const name = myName();
-const model = mind(); model.catch(() => {});
+const model = mind(true); model.catch(() => {});
 const HOME = process.env.LINDA_HOME ?? "/home/sprite/linda-desk";
 await mkdir(HOME, { recursive: true });
 /** Everything that ever reached this computer: what came and when, not what it said. */

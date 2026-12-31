@@ -25,7 +25,7 @@ async function setup() {
   const home = await mkdtemp(join(tmpdir(), "web-"));
   await writeFile(join(home, "judge-links"), "box for-a-judge\nwatch another-key-here\n");
   const web = await program("web", { WEB_HOME: home, PORTER_URL: `http://127.0.0.1:${(porter.address() as { port: number }).port}` });
-  return { base: web.base, ws: web.base.replace("http", "ws"), home, asked, heard, log: web.log, stop: async () => { await web.stop(); for (const c of screen.clients) c.terminate(); screen.close(); porter.closeAllConnections(); porter.close(); } };
+  return { base: web.base, ws: web.base.replace("http", "ws"), home, asked, heard, log: web.log, screens: screen.clients, stop: async () => { await web.stop(); for (const c of screen.clients) c.terminate(); screen.close(); porter.closeAllConnections(); porter.close(); } };
 }
 
 test("the page's server: files, limits, guesses, judges, and the screen", async (t) => {
@@ -102,6 +102,10 @@ test("the page's server: files, limits, guesses, judges, and the screen", async 
       const first = await new Promise<string>((r, no) => { ws.once("message", (d) => r(d.toString())); ws.once("error", no); setTimeout(() => no(new Error("silence")), 2000).unref(); });
       assert.equal(first, "RFB 003.008\n"); ws.close();
     }
+    // Turned away for speaking a version nobody knows. His screen has to be let go of as well.
+    while (s.screens.size) await new Promise((r) => setTimeout(r, 5));
+    const odd = await new Promise<number>((r) => { get(`${s.base}/api/visit/${VISIT}/screen/gary`, { headers: { connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "99", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==" } }, (res) => { res.resume(); r(res.statusCode!); }); }); assert.equal(odd, 400);
+    for (let i = 0; s.screens.size && i < 200; i++) await new Promise((r) => setTimeout(r, 5)); assert.equal(s.screens.size, 0);
     for (const [path, origin] of [[`/api/visit/${VISIT}/screen/linda`, s.base], [`/api/visit/${VISIT}/screen/gary`, "https://elsewhere.example"], ["/api/visit/nope/screen/gary", s.base]] as const)
       await assert.rejects(new Promise((r, no) => { const ws = new WebSocket(s.ws + path, ["binary"], { origin }); ws.once("open", r); ws.once("error", no); }));
   });

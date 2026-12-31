@@ -24,12 +24,16 @@ test("a new morning is tried once, then used, and remembered after a restart", a
   assert.match(state.made[0]!, /^take-[0-9a-f]{6}-gary v7$/); assert.deepEqual(state.gone, [state.made[0]!.split(" ")[0]], "the test copy is destroyed");
   assert.equal(await n.look(), "nothing new"); assert.equal((await open()).id, "v7"); assert.equal(state.made.length, 1);
 });
-test("a save that doesn't wake up, or wakes up on the wrong day, is never used", async () => {
+test("a save that doesn't wake up, or wakes up on the wrong day, is never used, and after three tries it's left alone", async () => {
   for (const break_ of [(s: { breaks: boolean }) => { s.breaks = true; }, (s: { wakesOn: string }) => { s.wakesOn = "2026-12-27"; }]) {
     const { state, open } = await setup(), n = await open(); break_(state); state.mold = { saved: { id: "v8", date: "2026-12-28" }, day: day("2026-12-28") };
-    await assert.rejects(n.look(), /stayed with ready-1/); assert.equal(n.id, "ready-1"); assert.equal(n.days.length, 0); assert.equal(state.gone.length, 1);
-    assert.match(await n.look(), /didn't work before/); assert.equal(state.made.length, 1, "and isn't tried again every hour");
+    for (let go = 1; go <= 3; go++) { await assert.rejects(n.look(), /stayed with ready-1/); assert.equal(n.id, "ready-1"); assert.equal(n.days.length, 0); assert.equal(state.gone.length, go); }
+    assert.match(await n.look(), /didn't work before/); assert.match(await (await open()).look(), /didn't work before/); assert.equal(state.made.length, 3, "and isn't tried every hour for good");
   }
+});
+test("one unlucky copy on a good morning doesn't cost him the day", async () => {
+  const { state, open } = await setup(), n = await open(); state.breaks = true; state.mold = { saved: { id: "v9", date: "2026-12-28" }, day: day("2026-12-28") };
+  await assert.rejects(n.look(), /stayed with ready-1/); state.breaks = false; assert.equal(await n.look(), "switched to v9"); assert.equal(n.days[0]?.date, "2026-12-28");
 });
 test("new code starts from its own save, not yesterday's, and keeps the diary", async () => {
   const { state, open } = await setup(), n = await open(); state.mold = { saved: { id: "v7", date: "2026-12-28" }, day: day("2026-12-28") }; await n.look();

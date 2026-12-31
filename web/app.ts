@@ -4,7 +4,7 @@ import type { VisitEvent } from "../packages/shared/messages.ts";
 import type { Note, Person, Verdict } from "../packages/shared/types.ts";
 import { Board } from "./board.ts";
 import { firstCall, stopCall } from "./call.ts";
-import { calm, clock, Desk, make, tinsel, viewer, wait } from "./desk.ts";
+import { calm, clock, curly, Desk, make, tinsel, viewer, wait } from "./desk.ts";
 import { game } from "./game.ts";
 import { picture } from "./picture.ts";
 import { aloud, answered, hush, mp3, mute, ring, wakeOnTap } from "./sound.ts";
@@ -43,7 +43,13 @@ function at(stage: "pitch" | "need" | "wait" | "listen" | "call") {
   if (stage === "call") { document.querySelector<HTMLElement>("[data-stage=listen]")!.hidden = false; $("call").scrollIntoView({ block: "start" }); } else scrollTo({ top: 0, behavior: "instant" });
 }
 const tell = (text: string) => { $("status").textContent = text; };
-function trouble(e: unknown, where: HTMLElement) { clearTrouble(); const p = make("p", (e as Error).message, "problem now"); p.setAttribute("role", "alert"); where.after(p); }
+/** Somewhere to ring or go, when that's what someone needs. */
+const HELPERS: Record<string, string> = { "116 123": "tel:116123", "988": "tel:988", "findahelpline.com": "https://findahelpline.com" };
+function trouble(e: unknown, where: HTMLElement) {
+  clearTrouble(); const p = make("p", "", "problem now"); p.setAttribute("role", "alert");
+  p.append(...(e as Error).message.split(/(116 123|\b988\b|findahelpline\.com)/).map((t) => { const to = HELPERS[t]; if (!to) return curly(t); const a = make("a", t) as HTMLAnchorElement; a.href = to; a.target = "_blank"; a.rel = "noopener"; return a; }));
+  where.after(p);
+}
 const clearTrouble = () => { for (const p of document.querySelectorAll(".problem.now")) p.remove(); };
 
 // ---- Starting and leaving
@@ -75,7 +81,9 @@ addEventListener("pagehide", () => { if (visit && !over) navigator.sendBeacon(`/
 function ended() { if (over) return; over = true; const s = $("visit").dataset.at; if (!$("visit").hidden && tellings.length && !now().verdict && s !== "pitch" && s !== "need") back("The line went dead. That was us, not you. Tell him again."); }
 /** Back to the words, with the reason. What they said is still there, and so are their earlier tries. */
 function back(message: string) {
-  clearInterval(ticking); hush(); leave(); const t = tellings.at(-1); if (t && !t.verdict) tellings.pop();
+  clearInterval(ticking); hush(); leave(); const t = tellings.at(-1), sent = t && !t.verdict; if (sent) tellings.pop();
+  // Still finding the words? Then there's nothing to tell them yet, and what they send next fetches another Gary.
+  if (!sent && $("visit").dataset.at === "pitch") return;
   prompt(why, said.pitch); trouble(new Error(message), $("pitch"));
 }
 /** Someone who's typing hasn't gone away. */

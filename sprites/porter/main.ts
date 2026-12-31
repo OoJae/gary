@@ -37,7 +37,7 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { if (le
 const MOLD = process.env.MOLD_URL ?? (process.env.FLEET === "local" ? null : "http://gary--gary-mold.sprite.internal");
 const laneOf = (v: unknown) => (v === "judge" || v === "owner" ? v : "public" as const);
 await serve("porter", Number(process.env.PORT ?? 8083), {
-  "GET /status": async () => ({ json: { ...visits.status(), spares: fleet.waiting, search: searching, once: await told(HOME), days: newest.days.slice(0, 3), limits: LIMITS } }),
+  "GET /status": async () => ({ json: { ...visits.status(), spares: fleet.waiting, search: searching(), once: await told(HOME), days: newest.days.slice(0, 3), limits: LIMITS } }),
   // For the listening test. The page's computer has no connections, so the sound goes to the Gary mold, which can hear, and only the words come back.
   "POST /words": async (req) => {
     const audio = await readBody(req, LIMITS.pitchBytes);
@@ -62,7 +62,8 @@ await serve("porter", Number(process.env.PORT ?? 8083), {
     // The office takes notes from the side. Only a page counts as someone being there.
     if (q.get("quiet")) return { stream: v.feed.read(from) };
     v.watchers++; const here = setInterval(() => { if (v.busy) v.lastSeen = Date.now(); }, 5000);
-    res.on("close", () => { v.watchers--; clearInterval(here); });
+    // Two minutes from when they stopped looking, not from the last thing they did.
+    res.on("close", () => { v.watchers--; v.lastSeen = Date.now(); clearInterval(here); });
     return { stream: v.feed.read(from) };
   },
 });

@@ -2,20 +2,20 @@
 import type { VisitEvent, HearRequest, VoicemailRequest } from "../../packages/shared/messages.ts";
 import { splitPhrases, trimToLimit, wordsFromText } from "../../packages/shared/phrases.ts";
 import { LIMITS } from "../../packages/shared/limits.ts";
-import { refuse } from "../../packages/shared/refuse.ts";
+import { HELP, inTrouble, refuse } from "../../packages/shared/refuse.ts";
 import { Gary } from "../../packages/mind/gary.ts";
 import { Feed, Refused, readBody, readJson, serve } from "../common/server.ts";
 import { isCopy, myName, serviceUrl } from "../common/self.ts";
 import { listen, NoVoice, speak } from "../common/voice.ts";
 import { mind } from "../common/mind.ts";
-import { NoMind } from "../../packages/mind/model.ts";
+import { BusyMind, NoMind } from "../../packages/mind/model.ts";
 import { checkDay } from "../../packages/shared/day.ts";
 import { desk } from "./desk.ts";
 import { lastSaved, moveIn, today } from "./home.ts";
 
 const name = myName();
 const bornAt = new Date().toISOString();
-const model = mind(); model.catch(() => {});
+const model = mind(true); model.catch(() => {});
 let feed: Feed<VisitEvent> | null = null;
 await desk.start(name);
 
@@ -28,6 +28,7 @@ async function hear(words: ReturnType<typeof wordsFromText>, out: Feed<VisitEven
   // Another language usually comes through as a stray word or two. So does somebody who stopped too soon.
   if (kept.length < 3) { out.push({ type: "problem", message: `All I caught was “${kept.map((w) => w.text).join(" ").replace(/[.,!?]+$/, "")}”. Say a bit more, in English.`, canRetry: true }); return; }
   // Typed words are checked before they get here. Spoken ones can't be until someone has listened.
+  if (inTrouble(words.map((w) => w.text).join(" "))) { out.push({ type: "problem", message: HELP, canRetry: true }); return; }
   if (refuse(kept.map((w) => w.text).join(" "))) { out.push({ type: "problem", message: "Gary doesn't stay for that sort of talk.", canRetry: true }); return; }
   out.push({ type: "heard", words: kept, cut });
   const gary = new Gary(await model);
@@ -45,7 +46,7 @@ async function hear(words: ReturnType<typeof wordsFromText>, out: Feed<VisitEven
   out.push({ type: "thinking" });
   const vm = await gary.voicemail();
   // His voice is made while he finishes writing, and if it can't be, the words still go. What he left out is only for the visitor.
-  const voice = speak(vm.text, "gary").catch((e) => { console.error(`[voice] ${(e as Error).message.slice(0, 120)}`); return null; }), left = gary.missed(vm.text);
+  const voice = speak(vm.text, "gary").catch((e) => { console.error(`[voice] ${(e as Error).message.slice(0, 120)}`); return null; }), left = Promise.race([gary.missed(vm.text), new Promise<null>((r) => setTimeout(r, LIMITS.optionalMs, null))]);
   await Promise.race([desk.still(), wait(5000)]);
   out.push({ type: "ringing" });
   const [audio, missed] = await Promise.all([voice, left]);
@@ -68,7 +69,7 @@ function begin(code: string, linda: string, words: () => Promise<ReturnType<type
     catch (e) {
       console.error(`[gary] hearing failed: ${(e as Error).message.slice(0, 200)}`);
       if (e instanceof NoMind) out.push({ type: "problem", message: "Gary can't think straight today, and nor could any other Gary. That's our fault, not yours.", canRetry: false, why: "mind" });
-      else out.push({ type: "problem", message: e instanceof NoVoice ? "Gary can't hear audio today. Type it instead." : "Gary's computer froze. Get another one.", canRetry: true });
+      else out.push({ type: "problem", message: e instanceof NoVoice ? "Gary can't hear audio right now. Type it instead." : e instanceof BusyMind ? "Gary's lost his train of thought. That's us, not you. Give him a minute, then tell him again." : "Gary's computer froze. Get another one.", canRetry: true });
     } finally { out.close(); }
   })();
   return out.read();

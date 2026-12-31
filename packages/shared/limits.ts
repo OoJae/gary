@@ -29,6 +29,8 @@ export const LIMITS = {
   garys: 3,
   /** How long his wife's voice gets to be ready. After that her words go without it. */
   voiceMs: 4000,
+  /** Questions a visit can do without: which pieces never reached her, and who else the same help would fix. */
+  optionalMs: 8000,
   /** Crowd limits. */
   atOnce: 8,
   perHour: 40,

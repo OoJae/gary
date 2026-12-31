@@ -22,5 +22,7 @@ export class NoAnswer extends Error {
   constructor(reason: string) { super(`no usable answer: ${reason}`); this.reason = reason; }
 }
 
-/** Nobody can think: the key is refused or the credit has run out. Asking again won't help. */
+/** Nobody can think: the key is refused, or the credit or the month's limit has run out. Asking again won't help. */
 export class NoMind extends Error {}
+/** Claude is busy, or too slow for somebody who's waiting. Another Gary now would be no better, but in a minute he might. */
+export class BusyMind extends Error {}

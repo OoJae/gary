@@ -112,6 +112,24 @@ test("quiet and forgotten computers are swept up", async () => {
   assert.deepEqual(await fleet.living(), []); assert.throws(() => visits.get(v.id), /over/);
 });
 
+test("twelve minutes is up when nobody's on the phone, not in the middle of a call", async () => {
+  let now = Date.now(); const home = await mkdtemp(join(tmpdir(), "gary-")), fleet = new LocalFleet(home, { MIND: "pretend", PACE: "0", PRETEND_MS: "150" });
+  const visits = new Visits({ fleet, seal: (s) => sealFive(search, s), now: () => now }), v = visits.open("me"); v.watchers = 1; await until(v.feed, "arrived");
+  now += 11.9 * 60_000; visits.need(v.id, "whose boiler is broken"); visits.pitch(v.id, SAY); await until(v.feed, "heard");
+  now += 60_000; await visits.sweep(); await until(v.feed, "result"); while (v.busy) await new Promise((r) => setTimeout(r, 5));
+  await visits.sweep(); assert.throws(() => visits.get(v.id), /over/); await visits.closeAll(); assert.deepEqual(await fleet.living(), []);
+});
+test("when Fly is slow to destroy things, sweeps don't pile up", async () => {
+  let calls = 0; const slow = async () => { calls++; await new Promise((r) => setTimeout(r, 100)); throw new Error("destroy took too long"); };
+  const visits = new Visits({ fleet: { copy: () => Promise.reject(new Error("no")), destroy: slow, living: async () => ["a", "b", "c"].map((n) => ({ name: `take-${n}-gary`, madeAt: 0 })) }, seal: (s) => sealFive(search, s) });
+  await Promise.all([visits.sweep(), visits.sweep(), visits.sweep()]); assert.equal(calls, 3);
+});
+test("someone who says they want to die is given people to ring, and Gary never hears it", async () => {
+  const { visits } = await setup(), v = visits.open("me"); await until(v.feed, "arrived");
+  for (const say of [() => visits.pitch(v.id, { kind: "text", text: "I lost my job. I'm going to kill myself." }), () => visits.need(v.id, "I just want to die")]) assert.throws(say, /116 123.*988.*findahelpline\.com/);
+  assert.equal(v.pitched, null); assert.equal(v.needed, null); await visits.closeAll();
+});
+
 test("the porter only ever destroys copies", async () => {
   const { fleet } = await setup();
   for (const name of ["gary-mold", "linda-mold", "gary-original", "porter", "take-../x"]) await assert.rejects(fleet.destroy(name), /only touches copies/);
