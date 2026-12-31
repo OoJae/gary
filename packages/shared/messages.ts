@@ -27,9 +27,26 @@ export type VisitEvent =
   | { type: "problem"; message: string; canRetry: boolean; why?: "mind" };
 
 /** What Gary's computer is given to start work. The code pairs him with one Linda. */
-export interface HearRequest { code: string; linda: string; kind: "text"; text: string }
+export interface HearRequest {
+  code: string;
+  linda: string;
+  kind: "text";
+  text: string;
+}
 /** Linda gets this once, before anything else. */
-export interface FiveRequest { code: string; people: Person[] }
+export interface FiveRequest {
+  code: string;
+  people: Person[];
+}
 /** And this once, from Gary. */
-export interface VoicemailRequest { code: string; text: string; audio: string | null }
-export type LindaEvent = { type: "listening"; text: string } | { type: "choice"; index: number; choice: Choice } | { type: "said"; line: string; audio: string | null } | { type: "done"; choices: Choice[] } | { type: "problem"; message: string };
+export interface VoicemailRequest {
+  code: string;
+  text: string;
+  audio: string | null;
+}
+export type LindaEvent =
+  | { type: "listening"; text: string }
+  | { type: "choice"; index: number; choice: Choice }
+  | { type: "said"; line: string; audio: string | null }
+  | { type: "done"; choices: Choice[] }
+  | { type: "problem"; message: string };

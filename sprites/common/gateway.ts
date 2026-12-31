@@ -2,7 +2,10 @@
  * Connectors, from inside a Sprite. The gateway adds the keys, so none are on the machine.
  * On a laptop there is no gateway and everything here answers null.
  */
-interface Connection { provider: string; gateway_base_url: string }
+interface Connection {
+  provider: string;
+  gateway_base_url: string;
+}
 const HOST = process.env.GATEWAY_LIST ?? "http://sprite.internal/v1/gateway/list";
 let cached: Promise<Connection[]> | null = null;
 
@@ -11,7 +14,9 @@ async function list(): Promise<Connection[]> {
     const res = await fetch(HOST, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return [];
     return ((await res.json()) as { connections?: Connection[] }).connections ?? [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 /** The address to call a provider at, or null when this computer may not use it. */
 export async function connector(provider: string): Promise<string | null> {
