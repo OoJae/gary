@@ -60,7 +60,7 @@
       <form id="memo-form">
         <label for="memo-need" id="memo-ask">Who needs you, when you send a memo?</label>
         <p class="named" id="memo-who" hidden></p>
-        <div class="someone" id="memo-line"><span>Someone</span><input id="memo-need" maxlength="160" placeholder="whose boiler has packed up" autocomplete="off"></div>
+        <div class="someone" id="memo-line"><span>Someone</span><input id="memo-need" maxlength="160" placeholder="whose boiler has broken down" autocomplete="off"></div>
         <p id="memo-from" hidden></p>
         <div class="row"><button class="go small" id="memo-save">Save</button><button class="quiet" type="button" id="memo-check" hidden>Look for memos now</button><span id="memo-note" role="status"></span></div>
       </form>
@@ -126,14 +126,14 @@
           <p class="or">or type it</p>
         </div>
         <textarea id="pitch" aria-labelledby="pitch-title" aria-describedby="pitch-how pitch-count" rows="3" maxlength="400" placeholder="I’m a…" autocomplete="off"></textarea>
-        <div class="row"><button class="go" id="pitch-send">Tell him</button><span class="count" id="pitch-count"></span></div>
+        <div class="row"><button class="go" id="pitch-send">Tell him</button><span class="count" id="pitch-count"></span><button class="quiet" id="ours" type="button">Can’t think of one? Use ours</button></div>
         <p class="privacy" data-privacy></p>
       </form>
 
       <form data-stage="need" id="need-form" hidden>
         <h2 tabindex="-1" id="need-title">Who needs you?</h2>
         <p id="need-how">One person you could really help. Gary’s wife will have them on her list, with four others. She won’t know which is yours.</p>
-        <label for="need" class="someone"><span id="need-some">Someone</span> <textarea id="need" aria-labelledby="need-title need-some" aria-describedby="need-how" rows="2" maxlength="160" placeholder="whose boiler has packed up" autocomplete="off"></textarea></label>
+        <label for="need" class="someone"><span id="need-some">Someone</span> <textarea id="need" aria-labelledby="need-title need-some" aria-describedby="need-how" rows="2" maxlength="160" placeholder="whose boiler has broken down" autocomplete="off"></textarea></label>
         <div class="row"><button class="go">That’s who</button></div>
       </form>
 

@@ -83,7 +83,7 @@ async function start(keep = false) {
   }
   finally { starting = false; $("start").ariaBusy = null; }
   tellings = []; people = []; needSent = false; if (!keep) said = { pitch: "", need: status.office ? $<HTMLInputElement>("memo-need").value.trim() : "" };
-  $("front").hidden = true; $("visit").hidden = false; $("destroyed").textContent = "";
+  $("front").hidden = true; $("visit").hidden = false; $("destroyed").textContent = ""; if (!history.state) history.pushState("visit", "");
   $<HTMLTextAreaElement>("need").value = said.need;
   desk.reset("…", "on its way"); $("visit-caption").textContent = "His computer is on its way."; tell("");
   prompt("first", said.pitch); void viewer().catch(() => {});
@@ -122,8 +122,10 @@ const ASKS: Record<Why, [title: string, how: string]> = {
 };
 function prompt(w: Why, words = "") {
   why = w; $("pitch-title").textContent = ASKS[w][0]; $("pitch-how").textContent = ASKS[w][1]; $<HTMLTextAreaElement>("pitch").value = words; $<HTMLTextAreaElement>("pitch").placeholder = w === "website" ? "We…" : "I’m a…"; count(); clearTrouble();
-  at("pitch"); $("pitch").focus({ preventScroll: true });
+  $("ours").hidden = w !== "first"; at("pitch"); $("pitch").focus({ preventScroll: true });
 }
+/** For anyone who'd rather watch than think of something: the made-up job from the front page, told to a real Gary. */
+$("ours").addEventListener("click", () => { $<HTMLTextAreaElement>("pitch").value = "I’m a canine hydrotherapist. Underwater treadmill mainly, post-op TPLOs and FHOs, plus weight management for the OA dogs, all on vet referral."; $<HTMLTextAreaElement>("need").value = "whose Labrador had its leg operated on and still won’t put it down"; count(); $("pitch-send").focus(); });
 function count() { const n = $<HTMLTextAreaElement>("pitch").value.trim().split(/\s+/).filter(Boolean).length, max = status.limits.pitchWords; $("pitch-count").textContent = n ? `${n} of ${max} words${n > max ? ". He’ll only hear the first " + max : ""}` : `${max} words at most`; $("pitch-count").classList.toggle("over", n > max); }
 $("pitch").addEventListener("input", count);
 for (const id of ["pitch", "need"]) { $(id).addEventListener("input", here); $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter" && !(e as KeyboardEvent).shiftKey) { e.preventDefault(); $<HTMLFormElement>(`${id}-form`).requestSubmit(); } }); }
@@ -204,7 +206,7 @@ async function on(e: VisitEvent): Promise<void> {
     case "sealed": people = e.people; return;
     case "heard": clearInterval(ticking); $("heard").replaceChildren(); now().words = e.words.map((w) => w.text).join(" "); said.pitch ||= now().words; $("listen-title").textContent = "He’s listening"; at("listen"); tell(e.cut ? "That was a bit long, so he only hears the start." : ""); return;
     case "phrase": { now().phrases[e.index] = e.text; const li = make("li", `“${e.text}”`); li.append(make("small", "…")); li.dataset.n = String(e.index); $("heard").append(li); return; }
-    case "wrote": now().notes.push(e.note); jotted(e.note.phrase, e.note.kind === "got" ? "wrote it down" : `didn’t follow “${e.note.words}”`); void desk.write(e.note.kind === "got" ? e.note.text : `${e.note.words} ???`); return;
+    case "wrote": now().notes.push(e.note); jotted(e.note.phrase, e.note.kind === "got" ? "wrote it down" : `didn’t follow “${e.note.words.split(", ").join("” or “")}”`); void desk.write(e.note.kind === "got" ? e.note.text : `${e.note.words} ???`); return;
     case "nothing": jotted(e.phrase, "wrote nothing", true); return;
     case "bored": tell("He’s looking at lawnmowers."); desk.mowers(); return;
     case "thinking": tell(""); $("heard").append(make("li", "He’s working out what to tell his wife.", "next")); return;
@@ -283,6 +285,8 @@ function gone(who: "gary" | "linda", at: string) {
 
 /** Back to the front, leaving the computers behind. */
 function home() { hush(); unheard(); clearInterval(ticking); leave(); visit = ""; $("visit").hidden = true; $("front").hidden = false; if (status.office) { void showOffice(); $("mine").scrollIntoView(); } else scrollTo(0, 0); }
+/** A visit is one step on from the front page, so Back goes there. The skip link is a step too, and stays in the visit. */
+addEventListener("popstate", () => { if (!$("visit").hidden && !history.state && location.hash !== "#main") home(); });
 /** Said on the front page, so nobody works on a sentence he can't hear. */
 function off(why = "Gary can’t think straight today. That’s our fault, not yours.") { $("front-problem").textContent = curly(`${why} You can still be his wife: her five people are further down this page.`); $("front-problem").hidden = false; }
 
