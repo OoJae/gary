@@ -4,6 +4,8 @@
 
 **[Tell him what you do](https://gary-web-b642d.sprites.app)**. It takes about a minute, it works on a phone, and there's nothing to sign up for. Made for Fly.io's Hack-mas, December 2026.
 
+If his computers are ever off, there's [a recording of him](https://oojae.github.io/gary/). You can hear one call and play his wife, but he can't hear you.
+
 Can Gary explain your job to his wife? He's an AI agent on a computer copied for one visitor, so he's hearing it for the first time. Tell him what you do in ten seconds. He leaves his wife a voicemail about you. She knows five people with problems, and from that voicemail alone she decides which one to send you. Then she rings back, and the computers are destroyed.
 
 If you were clear, she sends the person you can help. If you weren't, she usually can't tell who to send. Now and then she sends the wrong one.
