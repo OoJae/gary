@@ -7,11 +7,20 @@ import { test } from "node:test";
 import type { VisitEvent } from "../packages/shared/messages.ts";
 import { program } from "./local.ts";
 
+/** A copy may be destroyed while we're looking. A file that has just gone is gone. */
+const gone = (e: NodeJS.ErrnoException) => {
+  if (e.code !== "ENOENT") throw e;
+  return null;
+};
 /** Every file under a folder, and what's in it. */
 async function everything(dir: string): Promise<string> {
+  const files = await readdir(dir, { recursive: true, withFileTypes: true }).catch(gone);
+  if (!files) return everything(dir);
   let out = "";
-  for (const f of await readdir(dir, { recursive: true, withFileTypes: true }))
-    if (f.isFile()) out += `${f.name}\n${await readFile(join(f.parentPath, f.name), "utf8")}\n`;
+  for (const f of files) {
+    const text = f.isFile() ? await readFile(join(f.parentPath, f.name), "utf8").catch(gone) : null;
+    if (text !== null) out += `${f.name}\n${text}\n`;
+  }
   return out;
 }
 /** The visit's story, as the page reads it. */
