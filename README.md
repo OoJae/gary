@@ -10,7 +10,7 @@ If you were clear, she sends the person you can help. If you weren't, she usuall
 
 ![The same business described twice. In trade talk, Gary's wife sends someone with a bad knee. In plain words, to a new Gary, she sends the owner of the Labrador, five times out of five.](docs/two-tries.png)
 
-That's one made-up business from [our unseen test](evals/results/raw/fresh2.jsonl), described twice. Both runs are real. Gary took "post-op" to mean people, so she sent a person. That's rare: she sent the wrong one for two of our 80 pitches. Usually she says she can't tell. The faded parts didn't get through to her.
+That's one made-up business from [our unseen test](evals/results/raw/fresh2.jsonl), described twice. Both runs are real. Gary took "post-op" to mean people, so she sent a person. That's rare: she sent the wrong one for two of our 80 pitches. Usually she says she can't tell. The crossed-out parts didn't get through to her.
 
 ## Why he needs a Sprite
 

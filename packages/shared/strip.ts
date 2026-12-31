@@ -3,7 +3,7 @@ import type { Note } from "./types.ts";
 
 /** A run of your words, and whether it got as far as her. */
 export interface Piece { text: string; lost: boolean }
-export interface Strip { said: Piece[]; told: string; /** Who she sent most, in words. Empty when she couldn't tell. */ sent: string; /** Who you named. */ meant: string; right: number }
+export interface Strip { said: Piece[]; told: string; /** Who she sent most, in words. Empty when she couldn't tell. */ sent: string; /** Who you named. */ meant: string; right: number; /** What she said when she rang back. */ line?: string }
 
 /** What you said, cut where it stopped getting through: words he didn't know, and whole phrases he never passed on. */
 export function pieces(phrases: string[], notes: Note[], missed: number[] | null): Piece[] {
@@ -21,6 +21,6 @@ export function pieces(phrases: string[], notes: Note[], missed: number[] | null
 }
 
 /** How it went, in a line. */
-export const outcome = (s: Pick<Strip, "sent" | "meant" | "right">) => (s.right === 5 ? "She sent you the right person, every time." : s.sent && s.sent === s.meant ? `She sent you the right person ${s.right} ${s.right === 1 ? "time" : "times"} out of 5.` : s.sent ? `She sent you someone ${s.sent.replace(/[.!?]+$/, "")}.` : "She couldn’t tell who to send you.");
+export const outcome = (s: Pick<Strip, "sent" | "meant" | "right">) => (s.right === 5 ? "She sent you the right person, all five times." : s.sent && s.sent === s.meant ? `She sent you the right person ${s.right} ${s.right === 1 ? "time" : "times"} out of 5.` : s.sent ? `She sent you someone ${s.sent.replace(/[.!?]+$/, "")}.` : "She couldn’t tell who to send you.");
 /** Good enough that the next thing to try is something harder. */
 export const landed = (s: Pick<Strip, "sent" | "meant" | "right">) => s.right >= 3 && s.sent === s.meant;

@@ -28,25 +28,25 @@
   <section class="hero">
     <div class="say">
       <h1>Gary has never met you.</h1>
-      <p class="lead">You only get one first hearing. Practise it on Gary. Tell him what you do in ten seconds. He rings his wife, and you see who she sends you.</p>
+      <p class="lead">He’s an AI stranger. Tell him what you do in ten seconds. He tells his wife, and from that she picks which of five people needs you.</p>
       <div class="row">
         <button class="go" id="start" type="button">Tell Gary what you do</button>
         <a class="quiet" href="#play">Try being his wife</a>
       </div>
       <p class="problem" id="front-problem" role="alert" hidden></p>
       <noscript><p class="problem">Gary needs JavaScript to hear you. Turn it on for this page and he’ll listen.</p></noscript>
-      <p class="small about">He’s an AI stranger on a computer copied for one visitor. When you’ve finished, it’s destroyed.</p>
+      <p class="small about">He lives on a computer copied for one visitor. When you’ve finished, it’s destroyed.</p>
     </div>
     <figure class="message">
       <div class="strip rows"><div class="bits" id="call-strip">
-        <div class="bit said"><h4>A stranger told Gary</h4><p>“I’m a canine hydrotherapist. Underwater treadmill mainly, post-op TPLOs and FHOs, plus weight management for the OA dogs, all on vet referral.”</p></div>
-        <div class="bit told blank"><h4>Gary told his wife</h4><p>?</p></div>
-        <div class="bit sent blank"><h4>She sent</h4><p>?</p></div>
+        <div class="bit said"><h3>Somebody told Gary</h3><p>“I’m a canine hydrotherapist. Underwater treadmill mainly, post-op TPLOs and FHOs, plus weight management for the OA dogs, all on vet referral.”</p></div>
+        <div class="bit told"><h3>Gary told his wife</h3><p class="hand">Met someone today who works with people after surgery, and helps dogs that are carrying too much weight. Vets send the animals to them. Used some words I didn’t follow, mind.</p></div>
+        <div class="bit sent"><h3>So she sent</h3><p class="someone-sent">Someone whose knee has never been right since the operation.</p><p class="meant">It should have been someone whose Labrador had its leg operated on and still won’t put it down.</p></div>
       </div></div>
       <div class="machine" id="machine">
         <span class="lamp" id="call-lamp" aria-hidden="true">1</span>
-        <div class="row"><button class="go" id="call-play" type="button">Hear what Gary told his wife</button></div>
-        <figcaption>A real run from our tests. We added the voices afterwards.</figcaption>
+        <div class="row"><button class="go" id="call-play" type="button">Hear the voicemail</button></div>
+        <figcaption>A real run from our tests, about a made-up job. We added computer voices afterwards.</figcaption>
       </div>
     </figure>
   </section>
@@ -125,16 +125,15 @@
           <button class="go mic" id="mic-button" type="button">Speak for 10 seconds</button>
           <p class="or">or type it</p>
         </div>
-        <label for="pitch" class="hide">What you do</label>
-        <textarea id="pitch" rows="3" maxlength="400" placeholder="I’m a…" autocomplete="off"></textarea>
+        <textarea id="pitch" aria-labelledby="pitch-title" aria-describedby="pitch-how pitch-count" rows="3" maxlength="400" placeholder="I’m a…" autocomplete="off"></textarea>
         <div class="row"><button class="go" id="pitch-send">Tell him</button><span class="count" id="pitch-count"></span></div>
         <p class="privacy" data-privacy></p>
       </form>
 
       <form data-stage="need" id="need-form" hidden>
-        <h2 tabindex="-1">Who needs you?</h2>
-        <p>One person you could really help. Gary’s wife will have them on her list, with four others. She won’t know which is yours.</p>
-        <label for="need" class="someone"><span>Someone</span> <textarea id="need" rows="2" maxlength="160" placeholder="whose boiler has packed up" autocomplete="off"></textarea></label>
+        <h2 tabindex="-1" id="need-title">Who needs you?</h2>
+        <p id="need-how">One person you could really help. Gary’s wife will have them on her list, with four others. She won’t know which is yours.</p>
+        <label for="need" class="someone"><span id="need-some">Someone</span> <textarea id="need" aria-labelledby="need-title need-some" aria-describedby="need-how" rows="2" maxlength="160" placeholder="whose boiler has packed up" autocomplete="off"></textarea></label>
         <div class="row"><button class="go">That’s who</button></div>
       </form>
 
@@ -164,7 +163,7 @@
 </main>
 
 <footer><div class="wide">
-  <p>Made for Fly.io Hack-mas, December 2026.</p>
+  <p>Made for Fly.io Hack-mas, December 2026. <a href="https://github.com/OoJae/gary">The code, and how we tested him</a></p>
   <p class="destroyed" id="destroyed"></p>
 </div></footer>
 <script type="module" src="/app.ts"></script>

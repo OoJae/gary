@@ -14,7 +14,7 @@ import { showOffice, showPublished } from "./takes.ts";
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Why he's being told: the first time, to answer her question, or in the words on your website. */
 type Why = "first" | "answer" | "website";
-interface Telling { why: Why; words: string; phrases: string[]; notes: Note[]; missed: number[] | null; voicemail: string; verdict: Verdict | null; strip: Strip | null }
+interface Telling { why: Why; words: string; phrases: string[]; notes: Note[]; missed: number[] | null; voicemail: string; line: string; verdict: Verdict | null; strip: Strip | null }
 interface Status { office: boolean; voice: boolean; off?: boolean; full?: number | null; search: string; site: string | null; limits: { pitchWords: number; garys: number }; days?: Array<{ date: string; diary: string }>; once?: { at: string; words: string; voicemail: string; right: number; sent: string; need: string } | null }
 let status: Status = { office: false, voice: false, search: "words", site: null, limits: { pitchWords: 35, garys: 3 } };
 let visit = "", events: EventSource | null = null, people: Person[] = [], board: Board | null = null, tellings: Telling[] = [], why: Why = "first";
@@ -129,7 +129,7 @@ $("pitch").addEventListener("input", count);
 for (const id of ["pitch", "need"]) { $(id).addEventListener("input", here); $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter" && !(e as KeyboardEvent).shiftKey) { e.preventDefault(); $<HTMLFormElement>(`${id}-form`).requestSubmit(); } }); }
 async function sendPitch(body: { text: string } | Blob) {
   const b = $<HTMLButtonElement>("pitch-send"); if (b.disabled) return; clearTrouble(); last = body; b.disabled = true;
-  tellings.push({ why, words: body instanceof Blob ? "" : body.text, phrases: [], notes: [], missed: null, voicemail: "", verdict: null, strip: null });
+  tellings.push({ why, words: body instanceof Blob ? "" : body.text, phrases: [], notes: [], missed: null, voicemail: "", line: "", verdict: null, strip: null });
   try {
     if (needSent) waiting();
     await deliver(why === "first" ? "pitch" : "fresh");
@@ -211,10 +211,12 @@ async function on(e: VisitEvent): Promise<void> {
     case "ringing": await rings(); return;
     case "voicemail": now().missed = e.missed; await call(e.text, e.audio); return;
     case "choice": await wait(calm ? 0 : 650); board?.pin(e.sent); return;
-    case "said": await ringsBack(e.line, e.audio); return;
+    case "said": now().line = e.line; await ringsBack(e.line, e.audio); return;
     case "result": now().verdict = e.verdict; people = e.people; await result(e.yours); return;
     case "next-ready": return;
-    case "destroyed": if (met.has(e.asset) && e.who === "gary") $("destroyed").textContent = `ASSET ${e.asset}. Copied ${clock(e.copiedAt)}. Destroyed ${clock(e.destroyedAt)}.`; return;
+    case "destroyed":
+      if (e.who === "gary" && !met.has(e.asset)) return;
+      gone(e.who, clock(e.destroyedAt)); if (e.who === "gary") $("destroyed").textContent = `ASSET ${e.asset}. Copied ${clock(e.copiedAt)}. Destroyed ${clock(e.destroyedAt)}.`; return;
     // No Gary anywhere can think, so fetching another would only waste a computer. The game needs none.
     case "problem": if (e.why === "mind") { home(); off(e.message); return; } back(e.message); return;
   }
@@ -229,7 +231,7 @@ async function rings() {
 async function call(text: string, audio: string | null) {
   now().voicemail = text; await answered(!!audio);
   await aloud($("slip"), text, mp3(audio));
-  $("call-title").textContent = "She knows five people. Who does she send you?"; board = new Board($("board"), people);
+  $("call-title").textContent = "She knows five people. Who does she send you?"; board = new Board($("board"), people); $("board").prepend(make("p", "She picks five times. Each pin is one pick.", "picks"));
   // There was nothing down there to scroll to until now.
   $("board").scrollIntoView({ block: "nearest" });
   await wait(calm ? 0 : 600);
@@ -245,7 +247,7 @@ const someone = (id: string | null) => people.find((p) => p.id === id)?.someone 
 const NTH = ["First try", "Second try", "Third try"], nameOf = (t: Telling, i: number) => (t.why === "website" ? "The way your website says it" : NTH[i] ?? `Try ${i + 1}`);
 const strips = () => tellings.flatMap((t, i) => (t.strip ? [{ strip: t.strip, name: nameOf(t, i) }] : []));
 async function result(yours: string) {
-  const t = now(), v = t.verdict!, s = (t.strip = { said: pieces(t.phrases, t.notes, t.missed), told: t.voicemail, sent: someone(v.sent), meant: someone(yours), right: v.right });
+  const t = now(), v = t.verdict!, s = (t.strip = { said: pieces(t.phrases, t.notes, t.missed), told: t.voicemail, sent: someone(v.sent), meant: someone(yours), right: v.right, line: t.line });
   for (const id of [...people.map((p) => p.id), null]) board?.count(id ?? "nobody", v.choices.filter((c) => c.sent === id).length);
   // First the card that was yours, on her board. Then what it came to.
   board?.mark(yours, "yours", "Yours"); $("call-title").textContent = outcome(s); await wait(calm ? 0 : 1500);
@@ -254,22 +256,29 @@ async function result(yours: string) {
   $("call").scrollIntoView({ block: "start" });
 }
 function actions(s: Strip, v: Verdict, yours: string) {
-  const box = make("div", "", "actions"), row = make("div", "", "row"), won = landed(s), site = tellings.some((t) => t.why === "website");
+  const box = make("div", "", "actions"), row = make("div", "", "row"), end = make("p", "His wife’s computer is being destroyed. Gary’s goes when you do, and his notebook with it.", "small"), won = landed(s), site = tellings.some((t) => t.why === "website");
   const button = (text: string, cls: string, go: () => void) => { const b = make("button", text, cls); b.type = "button"; b.onclick = go; row.append(b); return b; };
   const next = (w: Why) => { desk.reset("NEXT", "nobody has met him"); $("visit-caption").textContent = "The next Gary’s notebook. There’s nothing in it."; $("destroyed").textContent = ""; tell(""); said.pitch = ""; prompt(w); };
-  const all = strips(), before = all.at(-2)?.strip, share = (cls: string) => button(matchMedia("(pointer: coarse)").matches ? "Share this" : "Save this as a picture", cls, () => void picture(outcome(s), all.slice(-2), status.site ?? location.origin));
+  const all = strips(), before = all.at(-2)?.strip, changed = !!before && before.right !== s.right, share = (cls: string) => button(matchMedia("(pointer: coarse)").matches ? "Share this" : "Save this as a picture", cls, () => void picture(beaten ? "I explain my job better than my website does." : changed ? SAME : outcome(s), all.slice(-2), status.site ?? location.origin));
   // Their own words worked and their website's didn't. There's nothing to fix here, only somebody to show.
   const beaten = !won && now().why === "website" && all.some((x) => landed(x.strip));
   let note = "";
   if (beaten) { share("go"); button("Tell a new Gary something else", "quiet", () => void start()); }
-  else if (!won) { button(s.sent ? "Say it plainer" : "Answer her", "go", () => next("answer")); note = "That might be Gary, not you. Another Gary might follow it."; }
+  else if (!won) { button(s.sent ? "Say it plainer" : "Answer her", "go", () => next("answer")); note = last instanceof Blob ? "That might be Gary, not you. If he misheard you, type it this time." : "That might be Gary, not you. Another Gary might follow it."; }
   else if (!site) { button("Now say it the way your website does", "go", () => next("website")); note = status.office ? "A new Gary hears the first line of it." : "A new Gary hears the first line of it. Nobody else does, and we don’t keep it."; }
   else button("Tell a new Gary something else", "go", () => void start());
-  if (before && before.right !== s.right) note = "Same business. Only the words changed.";
+  if (changed) note = SAME;
   if (!beaten) share("quiet");
+  if (won && !site) button("Tell a new Gary something else", "quiet", () => void start());
   if (s.sent && s.sent !== s.meant) { const b = button("I could help them too", "quiet", () => { const n = v.choices.filter((c) => c.sent === yours || c.sent === v.sent).length; b.replaceWith(make("span", `Fair enough. Counting both, that’s ${n} out of 5.`)); }); }
   if (status.office) button("Your takes", "quiet", home); else { const a = make("a", "Back to the front page", "quiet") as HTMLAnchorElement; a.href = "/"; row.append(a); }
-  box.append(...(note ? [make("p", note, "note")] : []), row); return box;
+  end.id = "end"; box.append(...(note ? [make("p", note, "note")] : []), row, end); return box;
+}
+const SAME = "Same business. Only the words changed.";
+/** Hers is destroyed as soon as she's decided. His goes when they leave, or tell somebody new, or say nothing for a few minutes. */
+function gone(who: "gary" | "linda", at: string) {
+  if (who === "gary" && $("visit").dataset.at === "wait") $("wait-text").textContent = `The last Gary’s computer was destroyed at ${at}. This one has an empty notebook.`;
+  const end = document.getElementById("end"); if (end) end.textContent = who === "gary" ? `Gary’s computer was destroyed at ${at}, and his notebook with it.` : `His wife’s computer was destroyed at ${at}. Gary’s goes when you do, and his notebook with it.`;
 }
 
 /** Back to the front, leaving the computers behind. */

@@ -2,13 +2,13 @@
 import type { Piece, Strip } from "../packages/shared/strip.ts";
 import { curly } from "./desk.ts";
 
-const INK = "#18201b", FADED = "#9aa39c", PAPER = "#fffdf6", ORANGE = "#f05a0e";
-interface Word { text: string; colour: string }
+const INK = "#18201b", FADED = "#66706a", PAPER = "#fffdf6", ORANGE = "#f05a0e";
+interface Word { text: string; colour: string; lost?: boolean }
 
 /** A word that starts with \0 is stuck to the one before it, like the full stop after a faded word. */
 function asWords(said: Piece[]): Word[] {
   const out: Word[] = []; let stuck = false;
-  for (const p of said) for (const t of curly(p.text).split(/(\s+)/)) { if (!t) continue; const gap = /^\s+$/.test(t); if (!gap) out.push({ text: stuck ? `\0${t}` : t, colour: p.lost ? FADED : INK }); stuck = !gap; }
+  for (const p of said) for (const t of curly(p.text).split(/(\s+)/)) { if (!t) continue; const gap = /^\s+$/.test(t); if (!gap) out.push({ text: stuck ? `\0${t}` : t, colour: p.lost ? FADED : INK, lost: p.lost }); stuck = !gap; }
   return out;
 }
 
@@ -32,14 +32,14 @@ export async function picture(headline: string, strips: Array<{ strip: Strip; na
     return { s, name, a, b, d, m, high: 58 + Math.max(a.length * 30, b.length * 34, d.length * 29 + (m.length ? 10 + m.length * 25 : 0) + 44) + PAD };
   });
   // Whoever sees this hasn't met her, and it's you who's showing it.
-  const head = lay(plain(headline.replace(/^She/, "Gary’s wife").replace(/\byou\b/, "me")), "800 45px Overpass", W - 2 * M), top = 44 + head.length * 50 + 22;
+  const head = lay(plain(headline.replace(/^She/, "Gary’s wife").replace(/\byou\b/, "me")), "800 45px Overpass", W - 2 * M), key = lay(plain(`I told Gary, an AI stranger, what I do. He told his wife, and she picked who to send me, five times.${strips.some(({ strip: s }) => s.said.some((p) => p.lost)) ? " Crossed-out parts didn’t get through to her." : ""}`), "600 23px Overpass", W - 2 * M), top = 44 + head.length * 50 + 6 + key.length * 30 + 22;
   const need = top + rows.reduce((h, r) => h + r.high + (many ? 40 : 0) + 22, 0) + 74; c.height = Math.max(630, need);
   g.fillStyle = "#f3c44e"; g.fillRect(0, 0, W, c.height); g.fillStyle = "#4c6759"; g.fillRect(0, c.height - 64, W, 64); g.fillStyle = "#2d4036"; g.fillRect(0, c.height - 70, W, 6); g.textBaseline = "top";
-  const draw = (lines: ReturnType<typeof lay>, font: string, x: number, y: number, high: number) => { g.font = font; lines.forEach((l, i) => { for (const w of l) { g.fillStyle = w.colour; g.fillText(w.text, x + w.x, y + i * high); } }); };
-  draw(head, "800 45px Overpass", M, 44, 50);
+  const draw = (lines: ReturnType<typeof lay>, font: string, x: number, y: number, high: number) => { g.font = font; lines.forEach((l, i) => { for (const w of l) { g.fillStyle = w.colour; g.fillText(w.text, x + w.x, y + i * high); if (w.lost) g.fillRect(x + w.x, y + i * high + 11, g.measureText(w.text).width, 1.5); } }); };
+  draw(head, "800 45px Overpass", M, 44, 50); draw(key, "600 23px Overpass", M, 50 + head.length * 50, 30);
   let y = top + Math.max(0, (c.height - need) / 2);
   for (const r of rows) {
-    if (many) { g.fillStyle = INK; g.font = "800 24px Overpass"; g.fillText(r.name, M, y); y += 40; }
+    if (many) { g.fillStyle = INK; g.font = "800 24px Overpass"; g.fillText(r.name.replace("your", "my"), M, y); y += 40; }
     let x = M; ["I said", "Gary told his wife", "She sent me"].forEach((h, i) => { g.fillStyle = "#0002"; g.fillRect(x + 3, y + 6, wide[i]!, r.high); g.fillStyle = PAPER; g.fillRect(x, y, wide[i]!, r.high); g.fillStyle = "#a83c00"; g.font = "800 17px Overpass"; g.fillText(h, x + PAD, y + PAD); g.fillRect(x + PAD, y + PAD + 23, wide[i]! - 2 * PAD, 2); x += wide[i]! + GAP; });
     draw(r.a, "600 23px Overpass", M + PAD, y + 58, 30); draw(r.b, '29px "Patrick Hand"', M + wide[0]! + GAP + PAD, y + 56, 34);
     const sx = M + wide[0]! + wide[1]! + 2 * GAP + PAD; draw(r.d, "800 23px Overpass", sx, y + 58, 29); draw(r.m, "600 19px Overpass", sx, y + 58 + r.d.length * 29 + 10, 25);
