@@ -31,13 +31,26 @@ export const LIMITS = {
   voiceMs: 4000,
   /** Questions a visit can do without: which pieces never reached her, and who else the same help would fix. */
   optionalMs: 8000,
-  /** Crowd limits. */
+  /** Pairs of computers copied at once. The rest queue. Hearings aren't counted here: every open visit may be heard at the same time. */
   atOnce: 8,
-  perHour: 40,
-  perDay: 300,
+  /** Times the public may be heard, by any Gary. This is what costs money, about 2 cents each. Whoever is already here may finish. */
+  perHour: 120,
+  perDay: 900,
+  /** The last third of both is kept for people he hasn't met this hour, so a few can't use it all up. */
+  keptForNew: 1 / 3,
+  /** Taps on the button, spoken or not. An empty one costs two computers for a minute. */
+  startsPerHour: 240,
+  startsPerDay: 1800,
+  /** All lanes together, the private links and the owner too. More than they can use, unless something has gone wrong. */
+  everyonePerDay: 1800,
   visitsPerVisitorHour: 3,
+  /** An office or a phone company is many people at one address. An open visit counts as three of these, because it may yet need them. */
+  perAddressHour: 18,
+  /** Three computers each, and Fly runs 100 at once for us. */
   waitingGarys: 24,
-  /** Each partner company has a link of its own. It skips the queue this many times a day, and two places are always kept back for them. */
+  /** When every place is taken, someone who has been here this long without telling him anything makes way. */
+  silentMs: 2 * 60_000,
+  /** Each partner company has a link of its own. It skips the queue this many times a day, and four places are always kept back for them. */
   judgePerDay: 40,
-  keptForJudges: 2,
+  keptForJudges: 4,
 } as const;

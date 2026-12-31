@@ -5,7 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { notEnglish, visible } from "../../packages/shared/english.ts";
 import { LIMITS } from "../../packages/shared/limits.ts";
 import { refuse } from "../../packages/shared/refuse.ts";
@@ -15,13 +15,15 @@ export interface Item { id: string; sound: string }
 export interface Answer { item: string; text: string; spoken: boolean; fixed: boolean; plays: number }
 export interface Listener { code: string; slot: number; day: string; startedAt: number; six: string[]; answers: Answer[] }
 
-export interface ListeningOptions { file: string; /** What the link must carry. Null while the test is shut. */ key: () => Promise<string | null>; items: Item[]; hear: (audio: Buffer, type: string) => Promise<string>; ownPage: (req: IncomingMessage) => void; now?: () => number }
+export interface ListeningOptions { file: string; /** What the link must carry. Null while the test is shut. */ key: () => Promise<string | null>; items: Item[]; hear: (audio: Buffer, type: string) => Promise<string>; ownPage: (req: IncomingMessage) => void; /** One address, as a number that means nothing tomorrow. */ whereFrom?: (req: IncomingMessage, res: ServerResponse) => string; now?: () => number }
 
 export const EACH = 6;
 /** Recordings one person may send: six voicemails, a second go at each, and a few tries at getting the microphone to work. */
 const RECORDINGS = 24;
 /** Far more than we'll ask. If the link gets passed around, it stops here for the day. */
 const STARTS_A_DAY = 100;
+/** And from one address. Enough for a household or a few tries, not for one person to be everybody. */
+const STARTS_FROM_ONE = 8;
 /** Someone who stopped this long ago isn't coming back, so their place goes to somebody else. */
 const GONE_MS = 45 * 60_000;
 
@@ -40,9 +42,15 @@ const newCode = () => [...randomBytes(8)].map((b) => "ACDEFHJKMNPRTVWXY3479"[b %
 export class Listening {
   readonly #o: ListeningOptions;
   #all: Listener[] = []; readonly #recordings = new Map<string, number>(); #saving: Promise<void> = Promise.resolve();
-  #started = { day: "", n: 0 };
+  #started = { day: "", n: 0, from: new Map<string, number>() };
   constructor(o: ListeningOptions) { this.#o = o; }
-  async open(): Promise<this> { this.#all = JSON.parse((await readFile(this.#o.file, "utf8").catch(() => "")) || "[]") as Listener[]; return this; }
+  async open(): Promise<this> {
+    const kept = await readFile(this.#o.file, "utf8").catch(() => "");
+    try { this.#all = JSON.parse(kept || "[]") as Listener[]; }
+    // Put aside, never written over: people's answers may still be read out of it by hand.
+    catch { const aside = `${this.#o.file}.damaged-${this.#now()}`; await rename(this.#o.file, aside); console.error(`[listening] the answers couldn't be read, so they're in ${aside} and the test starts again with none`); }
+    return this;
+  }
   #now() { return (this.#o.now ?? Date.now)(); }
 
   #save(): Promise<void> {
@@ -65,10 +73,12 @@ export class Listening {
   }
 
   readonly routes: Record<string, Handler> = {
-    "POST /api/listen/start": async (req) => {
+    "POST /api/listen/start": async (req, _m, res) => {
       await this.#invited(req);
       if ((await readJson<{ agreed?: boolean }>(req, 500)).agreed !== true) throw new Refused(400, "You need to agree first.");
-      const day = new Date(this.#now()).toISOString().slice(0, 10); if (day !== this.#started.day) this.#started = { day, n: 0 };
+      const day = new Date(this.#now()).toISOString().slice(0, 10); if (day !== this.#started.day) this.#started = { day, n: 0, from: new Map() };
+      const from = this.#o.whereFrom?.(req, res) ?? "", before = this.#started.from.get(from) ?? 0; if (from && before >= STARTS_FROM_ONE) throw new Refused(429, "That's enough listeners from one place for today. Thank you.");
+      this.#started.from.set(from, before + 1);
       if (++this.#started.n > STARTS_A_DAY) throw new Refused(429, "That's enough people for one day. Thank you. Try again tomorrow.");
       const slot = this.#slot(), six = sixFor(slot, this.#o.items.length).map((i) => this.#o.items[i]!);
       const l: Listener = { code: newCode(), slot, day, startedAt: this.#now(), six: six.map((x) => x.id), answers: [] };

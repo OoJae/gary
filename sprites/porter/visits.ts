@@ -15,6 +15,10 @@ export type Lane = "public" | "judge" | "owner";
 export type Seal = (someone: string) => Promise<SealedFive>;
 export interface VisitsOptions { fleet: Fleet; seal: Seal; limits?: Partial<Record<keyof typeof LIMITS, number>>; now?: () => number; refuse?: (text: string) => boolean }
 
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+/** heard is how many Garys were told something, whatever came of it: a recording of nothing costs money too. free means it isn't one of the visitor's three. */
+interface Start { at: number; visitor: string; address: string; lane: Lane; visit: string; heard: number; free?: true }
+const HEARD = (s: Start) => s.heard, ONE = () => 1;
 const id = () => randomUUID().slice(0, 8);
 /** What's painted on the asset tag: short, and the same as the end of the computer's name. */
 export const assetOf = (name: string) => name.replace(COPY_PREFIX, "").replace(/-(gary|linda)$/, "").toUpperCase();
@@ -41,32 +45,55 @@ export class Visits {
   readonly #visits = new Map<string, Visit>(); readonly #line: Visit[] = []; #working = 0;
   /** Next Garys still being copied. Closing waits for them, or they'd be left behind. */
   readonly #coming = new Set<Promise<void>>();
-  /** When visits started, for the hourly and daily limits. */
-  #starts: Array<{ at: number; visitor: string; lane: string; visit: string; free?: true }> = [];
+  /** Visits of the last day, oldest first, for the hourly and daily limits. */
+  #starts: Start[] = [];
 
   constructor(o: VisitsOptions) { this.#o = o; this.#L = { ...LIMITS, ...o.limits }; this.#now = o.now ?? Date.now; }
 
   get(idOf: string): Visit { const v = this.#visits.get(idOf); if (!v) throw new Refused(404, "that visit is over"); v.lastSeen = this.#now(); return v; }
   /** When a Gary last said none of them can think. Cleared by the next one who can. */
   #mindless = 0;
-  status() { return { working: this.#working, queued: this.#line.length, open: this.#visits.size, today: this.#starts.length, off: this.#mindless > 0 && this.#now() - this.#mindless < 600_000 }; }
+  status() { return { working: this.#working, queued: this.#line.length, open: this.#visits.size, today: this.#starts.length, heard: this.#starts.reduce((n, s) => n + s.heard, 0), full: this.#full("public"), off: this.#mindless > 0 && this.#now() - this.#mindless < 600_000 }; }
 
-  open(visitor: string, lane: Lane = "public"): Visit {
-    const now = this.#now(), hour = now - 3_600_000;
-    this.#starts = this.#starts.filter((s) => s.at > now - 86_400_000);
+  /** When there's room again, or null if there is now. Only a Gary who's been told something counts against the public, not somebody who looked and left. newAt is when someone he has met lately counts as new. */
+  #full(lane: Lane, newAt = 0): number | null {
+    const L = this.#L, all = this.#frees(this.#starts, DAY, L.everyonePerDay, HEARD); if (lane !== "public") return all || null;
+    const pub = this.#starts.filter((s) => s.lane === "public"), until = (share: number) => Math.max(all, this.#frees(pub, HOUR, Math.floor(L.perHour * share), HEARD), this.#frees(pub, DAY, Math.floor(L.perDay * share), HEARD), this.#frees(pub, HOUR, L.startsPerHour, ONE), this.#frees(pub, DAY, L.startsPerDay, ONE));
+    return (newAt ? Math.min(until(1 - L.keptForNew), Math.max(until(1), newAt)) : until(1)) || null;
+  }
+  /** When enough of these will be older than this for there to be room, or 0 if there is now. */
+  #frees(starts: Start[], ms: number, most: number, of: (s: Start) => number): number {
+    const recent = starts.filter((s) => s.at > this.#now() - ms); let n = recent.reduce((sum, s) => sum + of(s), 0); if (n < most) return 0;
+    return (recent.find((s) => (n -= of(s)) < most) ?? recent.at(-1)!).at + ms;
+  }
+
+  /** visitor is one person. address is where they are, which may be an office full of people. */
+  open(visitor: string, lane: Lane = "public", address = visitor): Visit {
+    const now = this.#now(); let newAt = 0;
+    this.#starts = this.#starts.filter((s) => s.at > now - DAY);
     // A link that has had its share for the day still works, like anybody else's.
     if (lane === "judge" && this.#starts.filter((s) => s.lane === "judge" && s.visitor === visitor).length >= this.#L.judgePerDay) lane = "public";
     if (lane === "public") {
-      const pub = this.#starts.filter((s) => s.lane === "public");
-      if (pub.filter((s) => s.at > hour && s.visitor === visitor && !s.free).length >= this.#L.visitsPerVisitorHour) throw new Refused(429, "You've met three Garys this hour. Give him a bit.");
-      if (pub.length >= this.#L.perDay || pub.filter((s) => s.at > hour).length >= this.#L.perHour) throw new Refused(503, "Too many people are talking to Gary right now.");
+      const hour = this.#starts.filter((s) => s.lane === "public" && s.at > now - HOUR), here = hour.filter((s) => s.address === address), open = (s: Start) => this.#visits.get(s.visit)?.over === false;
+      if (hour.filter((s) => s.visitor === visitor && !s.free).length >= this.#L.visitsPerVisitorHour) throw new Refused(429, "That's three visits this hour. Give him a bit.");
+      if (here.reduce((n, s) => n + (open(s) ? this.#L.garys : Math.max(1, s.heard)), 0) >= this.#L.perAddressHour) throw new Refused(429, "A lot of people where you are have been talking to Gary. Give him a bit.");
+      newAt = Math.max(0, ...here.filter((s) => open(s) || s.heard > 0).map((s) => s.at + HOUR));
     }
-    if (this.#visits.size >= this.#L.waitingGarys - (lane === "public" ? this.#L.keptForJudges : 0)) throw new Refused(503, "Every spare computer is out. Try again in a minute.");
+    const until = this.#full(lane, newAt); if (until) throw new Refused(503, "Gary's met as many people as he can for now.", until);
+    this.#makeRoom(lane);
     const v = new Visit(visitor, lane, now); this.#visits.set(v.id, v);
-    this.#starts.push({ at: now, visitor, lane, visit: v.id });
+    this.#starts.push({ at: now, visitor, address, lane, visit: v.id, heard: 0 });
     // Judges and the owner go to the front. Everyone else waits their turn.
     if (lane !== "public") this.#line.unshift(v); else this.#line.push(v);
     this.#next(); return v;
+  }
+
+  /** If every place is taken, whoever has been here longest without a word makes way. When they've found the words, their page starts again by itself. */
+  #makeRoom(lane: Lane) {
+    if (this.#visits.size < this.#L.waitingGarys - (lane === "public" ? this.#L.keptForJudges : 0)) return;
+    const silent = [...this.#visits.values()].find((v) => v.lane === "public" && !v.over && !v.busy && !v.anyone && !(v.pitched && v.needed) && (lane !== "public" || this.#now() - v.startedAt > this.#L.silentMs));
+    if (!silent) throw new Refused(503, "Every spare computer is out. Try again in a minute.");
+    void this.end(silent.id);
   }
 
   #next() {
@@ -75,6 +102,8 @@ export class Visits {
       this.#working++;
       void this.#fetch(v).finally(() => { this.#working--; this.#next(); });
     }
+    // Whoever has gone isn't ahead of anybody.
+    this.#line.splice(0, Infinity, ...this.#line.filter((v) => !v.over));
     this.#line.forEach((v, i) => v.feed.push({ type: "queued", ahead: i + 1 }));
   }
 
@@ -141,7 +170,7 @@ export class Visits {
       const res = await this.#send(v.linda, "/five", { code, people });
       if (!res.ok) throw new Error(`Linda refused the five: ${res.status}`);
       v.feed.push({ type: "sealed", people });
-      v.told = v.anyone = true;
+      v.told = v.anyone = true; const s = this.#starts.find((x) => x.visit === v.id); if (s) s.heard++;
       const rang = await this.#listen(v, pitch, code);
       if (rang) await this.#wait(v);
     } catch (e) { this.#broke(v, e, "Something went wrong with the computers. Nobody kept what you said. Tell him again."); }
@@ -228,7 +257,7 @@ export class Visits {
   #broke(v: Visit, e: unknown, message: string) { console.error(`[porter] visit failed: ${(e as Error).message.slice(0, 200)}`); this.#forgive(v); v.feed.push({ type: "problem", message, canRetry: true }); }
   /** A visit that broke doesn't use up one of theirs. After a few in an hour it does, or silence would be a way round the limit. */
   #forgive(v: Visit) {
-    const hour = this.#now() - 3_600_000, mine = this.#starts.find((s) => s.visit === v.id);
+    const hour = this.#now() - HOUR, mine = this.#starts.find((s) => s.visit === v.id);
     if (mine && this.#starts.filter((s) => s.visitor === v.visitor && s.at > hour && s.free).length < 3) mine.free = true;
   }
 

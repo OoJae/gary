@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +55,13 @@ test("odd answers are turned away kindly, and one person can't run up a bill", a
 test("a link that gets passed around stops for the day, and works again the next", async (t) => {
   const s = await setup(); t.after(s.stop); let last = 0; for (let i = 0; i < 101; i++) last = (await s.post("/start", { agreed: true })).status; assert.equal(last, 429);
   s.clock.at += 24 * 60 * 60_000; assert.equal((await s.post("/start", { agreed: true })).status, 201);
+});
+test("one address can't be a hundred listeners", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "listen-")), "listeners.json"), l = await new Listening({ file, key: async () => "k", items, hear: async () => "", ownPage: () => {}, whereFrom: (req) => String(req.headers["x-from"]) }).open(), server = await serve("t", 0, l.routes);
+  const start = async (from: string) => (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/listen/start`, { method: "POST", headers: { "x-invite": "k", "x-from": from }, body: '{"agreed":true}' })).status;
+  for (let i = 0; i < 8; i++) assert.equal(await start("one"), 201); assert.equal(await start("one"), 429); assert.equal(await start("two"), 201); server.closeAllConnections(); server.close();
+  // A file cut short is put aside with everything still in it, and the page still opens.
+  await writeFile(file, '[{"code":"ACDE-'); await new Listening({ file, key: async () => "k", items, hear: async () => "", ownPage: () => {}, now: () => 7 }).open(); assert.equal(await readFile(`${file}.damaged-7`, "utf8"), '[{"code":"ACDE-');
 });
 test("a place left empty goes to the next person, and one that's finished doesn't", async (t) => {
   const s = await setup(); t.after(s.stop);

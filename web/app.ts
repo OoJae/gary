@@ -15,7 +15,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 /** Why he's being told: the first time, to answer her question, or in the words on your website. */
 type Why = "first" | "answer" | "website";
 interface Telling { why: Why; words: string; phrases: string[]; notes: Note[]; missed: number[] | null; voicemail: string; verdict: Verdict | null; strip: Strip | null }
-interface Status { office: boolean; voice: boolean; off?: boolean; search: string; site: string | null; limits: { pitchWords: number; garys: number }; days?: Array<{ date: string; diary: string }>; once?: { at: string; words: string; voicemail: string; right: number; sent: string; need: string } | null }
+interface Status { office: boolean; voice: boolean; off?: boolean; full?: number | null; search: string; site: string | null; limits: { pitchWords: number; garys: number }; days?: Array<{ date: string; diary: string }>; once?: { at: string; words: string; voicemail: string; right: number; sent: string; need: string } | null }
 let status: Status = { office: false, voice: false, search: "words", site: null, limits: { pitchWords: 35, garys: 3 } };
 let visit = "", events: EventSource | null = null, people: Person[] = [], board: Board | null = null, tellings: Telling[] = [], why: Why = "first";
 /** True when there's no visit to add to: it ran out, broke, or has had all its Garys. The next thing they say starts another. */
@@ -28,12 +28,14 @@ const desk = new Desk($("visit-desk"));
 // ---- Judges have a link of their own. It stays after the # so it's never sent to a log.
 const invite = new URLSearchParams(location.hash.slice(1)).get("k"); if (invite) { sessionStorage.setItem("invite", invite); history.replaceState(null, "", location.pathname); }
 
-class Failed extends Error { readonly status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
+class Failed extends Error { readonly status: number; readonly full: boolean; constructor(status: number, message: string, full = false) { super(message); this.status = status; this.full = full; } }
+/** When it's worth coming back, by the visitor's own clock. */
+function later(until: number) { const d = new Date(Math.ceil(until / 60_000) * 60_000); return `Try again after ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}${d.toDateString() === new Date().toDateString() ? "" : " tomorrow"}.`; }
 async function ask(path: string, body?: unknown) {
   const type = body instanceof Blob ? body.type : "application/json", key = sessionStorage.getItem("invite");
   const r = await fetch(`/api/visit${path}`, { method: "POST", headers: { "content-type": type, ...(key ? { "x-invite": key } : {}) }, ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }) }).catch(() => { throw new Failed(0, "We couldn’t reach Gary. Check your connection and try again."); });
-  const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
-  if (!r.ok) throw new Failed(r.status, j.error ?? "Something broke. Try again."); return j;
+  const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string; until?: number };
+  if (!r.ok) throw new Failed(r.status, (j.error ?? "Something broke. Try again.") + (j.until ? ` ${later(j.until)}` : ""), !!j.until); return j;
 }
 function at(stage: "pitch" | "need" | "wait" | "listen" | "call") {
   $("visit").dataset.at = stage;
@@ -68,7 +70,7 @@ let starting = false;
 async function start(keep = false) {
   if (starting) return; starting = true; $("start").ariaBusy = "true"; stopCall(); hush(); $("front-problem").hidden = true;
   try { await open(); }
-  catch (e) { $("front").hidden = false; $("visit").hidden = true; $("front-problem").textContent = (e as Error).message; $("front-problem").hidden = false; scrollTo(0, 0); return; }
+  catch (e) { $("front").hidden = false; $("visit").hidden = true; if ((e as Failed).full) off((e as Error).message); else { $("front-problem").textContent = (e as Error).message; $("front-problem").hidden = false; } scrollTo(0, 0); return; }
   finally { starting = false; $("start").ariaBusy = null; }
   tellings = []; people = []; needSent = false; if (!keep) said = { pitch: "", need: status.office ? $<HTMLInputElement>("memo-need").value.trim() : "" };
   $("front").hidden = true; $("visit").hidden = false; $("destroyed").textContent = "";
@@ -274,6 +276,8 @@ void (async () => {
     $("once-sent").textContent = o.right > 2 ? `She sent someone ${o.need}. The right person, ${o.right} times out of 5.` : o.sent ? `She sent someone ${o.sent}. The right person was someone ${o.need}, and she picked them ${o.right} out of 5.` : `She couldn’t tell who to send. It was someone ${o.need}.`;
   }
   if (status.off) off();
+  // Someone with a private link still gets in.
+  else if (status.full && !status.office && !sessionStorage.getItem("invite")) off(`Gary’s met as many people as he can for now. ${later(status.full)}`);
   void (status.office ? showOffice() : showPublished()).catch((e) => console.error(e));
   $("sound").hidden = !status.voice; $("mic").hidden = !(status.voice && "MediaRecorder" in window && navigator.mediaDevices); count();
   // Each name opens that company's own rules in a new tab, so nobody loses their Gary by reading them.

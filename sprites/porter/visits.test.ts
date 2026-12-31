@@ -83,7 +83,7 @@ test("a Gary hears one stranger, once", async () => {
 });
 
 test("busy: the rest queue, and the limits hold", async () => {
-  const { visits, fleet } = await setup({ atOnce: 2, visitsPerVisitorHour: 3, waitingGarys: 8, judgePerDay: 2 });
+  const { visits, fleet } = await setup({ atOnce: 2, visitsPerVisitorHour: 3, waitingGarys: 8, judgePerDay: 2, keptForJudges: 2 });
   const vs = ["a", "b", "c"].map((who) => visits.open(who));
   assert.equal(visits.status().working, 2); assert.equal(visits.status().queued, 1);
   assert.ok(vs[2]!.feed.past.some((e) => e.type === "queued"));
@@ -91,11 +91,66 @@ test("busy: the rest queue, and the limits hold", async () => {
   assert.deepEqual([judge, vs[2]!].map((v) => v.feed.past.flatMap((e) => (e.type === "queued" ? [e.ahead] : [])).at(-1)), [1, 2], "a judge goes to the front");
   await Promise.all([...vs, judge].map((v) => until(v.feed, "arrived")));
   assert.equal((await fleet.living()).length, 8);
-  visits.open("a"); visits.open("a"); assert.throws(() => visits.open("a"), /three Garys/);
+  visits.open("a"); visits.open("a"); assert.throws(() => visits.open("a"), /three visits/);
   assert.throws(() => visits.open("z"), /spare computer/);
   visits.open("j", "judge"); assert.equal(visits.status().open, 7, "two places are kept for judges");
   assert.throws(() => visits.open("j", "judge"), /spare computer/, "a link that's had its share for the day waits like anyone else");
   await new Promise((r) => setTimeout(r, 600)); await visits.closeAll(); assert.deepEqual(await fleet.living(), []);
+});
+
+/** With a clock of our own. heard is one whole hearing, and then they leave. */
+async function crowd(limits = {}) {
+  let now = Date.now(); const fleet = new LocalFleet(await mkdtemp(join(tmpdir(), "gary-")), { MIND: "pretend", PACE: "0", PRETEND_MS: "1" }), visits = new Visits({ fleet, seal: (s) => sealFive(search, s), now: () => now, limits });
+  const heard = async (who: string, lane?: "public" | "judge" | "owner", address?: string) => { const v = visits.open(who, lane, address); visits.need(v.id, "whose boiler is broken"); visits.pitch(v.id, SAY); await until(v.feed, "result"); while (v.busy) await new Promise((r) => setTimeout(r, 5)); await visits.end(v.id); };
+  // Anyone still being copied arrives first, or closing would wait for a computer that's gone.
+  const closed = async () => { while (visits.status().working) await new Promise((r) => setTimeout(r, 5)); await visits.closeAll(); assert.deepEqual(await fleet.living(), []); };
+  return { visits, closed, heard, start: now, later: (ms: number) => { now += ms; } };
+}
+
+test("only people Gary has listened to use up the hour, and it says when to come back", async () => {
+  const { closed, visits, heard, start, later } = await crowd({ perHour: 3, startsPerHour: 20 });
+  for (let i = 0; i < 12; i++) await visits.end(visits.open(`looked-${i}`).id);
+  assert.equal(visits.status().full, null, "twelve people looked and left"); assert.equal(visits.status().heard, 0);
+  await heard("a"); later(60_000); await heard("b");
+  assert.throws(() => visits.open("a"), /as many people as he can/, "the last third is for people he hasn't met"); await heard("c");
+  assert.throws(() => visits.open("d"), (e: { status?: number; until?: number }) => e.status === 503 && e.until === start + 3_600_000, "until the first of them is an hour old"); assert.equal(visits.status().full, start + 3_600_000);
+  await visits.end(visits.open("j", "judge").id); later(3_540_001); assert.equal(visits.status().full, null); await visits.end(visits.open("d").id);
+  for (let i = 0; i < 7; i++) await visits.end(visits.open(`tapped-${i}`).id); assert.equal(visits.status().full, null);
+  for (let i = 0; i < 10; i++) await visits.end(visits.open(`tapping-${i}`).id); assert.throws(() => visits.open("e"), /as many people/, "a script that only taps is stopped too");
+  await closed();
+});
+
+test("on a busy day someone he's just met waits an hour, not until tomorrow", async () => {
+  const { closed, visits, heard, start, later } = await crowd({ perDay: 3 }); await heard("a"); later(600_000); await heard("b");
+  assert.throws(() => visits.open("a"), (e: { until?: number }) => e.until === start + 3_600_000); later(3_000_001); await visits.end(visits.open("a").id);
+  await heard("c"); assert.equal(visits.status().full, start + 86_400_000); await closed();
+});
+
+test("an office is many people at one address, and one person is three visits", async () => {
+  const { closed, visits } = await crowd({ perAddressHour: 9 });
+  const [ann] = ["ann", "bo", "cy"].map((who) => visits.open(who, "public", "office")); assert.throws(() => visits.open("di", "public", "office"), /where you are/);
+  visits.open("ed", "public", "home"); await visits.end(ann!.id); await visits.end(visits.open("di", "public", "office").id);
+  for (let i = 0; i < 3; i++) visits.open("flo", "public", `cafe-${i}`); assert.throws(() => visits.open("flo", "public", "cafe-9"), /three visits/);
+  await closed();
+});
+
+test("when every place is taken, whoever has said nothing for longest makes way", async () => {
+  const { closed, visits, later } = await crowd({ waitingGarys: 4, keptForJudges: 1 });
+  const a = visits.open("a"); visits.need(a.id, "whose boiler is broken"); visits.pitch(a.id, SAY); await until(a.feed, "result");
+  const b = visits.open("b"), c = visits.open("c"); assert.throws(() => visits.open("d"), /spare computer/);
+  later(121_000); visits.get(b.id); visits.open("d"); assert.throws(() => visits.get(b.id), /over/, "saying you're here isn't saying anything"); assert.equal(visits.get(a.id), a, "he's been told, so he stays"); assert.equal(visits.get(c.id), c);
+  while (visits.status().open > 3) await new Promise((r) => setTimeout(r, 5)); visits.open("j", "judge"); visits.open("j", "judge"); assert.throws(() => visits.get(c.id), /over/, "a private link doesn't wait for two minutes to pass");
+  await closed();
+});
+
+test("someone who has left the queue isn't ahead of anybody", async () => {
+  const { closed, visits } = await crowd({ atOnce: 1 }); visits.open("a"); const b = visits.open("b"), c = visits.open("c"); assert.deepEqual(c.feed.past.at(-1), { type: "queued", ahead: 2 });
+  await visits.end(b.id); assert.deepEqual(c.feed.past.at(-1), { type: "queued", ahead: 1 }); await closed();
+});
+
+test("nobody at all gets past the day's last limit", async () => {
+  const { closed, visits, heard } = await crowd({ everyonePerDay: 2 }); await heard("me", "owner"); await heard("j", "judge");
+  for (const lane of ["owner", "judge", "public"] as const) assert.throws(() => visits.open("x", lane), /as many people/); await closed();
 });
 
 test("quiet and forgotten computers are swept up", async () => {
@@ -149,6 +204,6 @@ test("a visit that breaks is free, but only a few times an hour", async () => {
     const v = visits.open("me"); await until(v.feed, "arrived"); await fleet.destroy(v.gary!.name);
     visits.need(v.id, "whose boiler is broken"); visits.pitch(v.id, SAY); await until(v.feed, "problem"); while (v.busy) await new Promise((r) => setTimeout(r, 5)); await visits.end(v.id);
   }
-  const v = visits.open("me"); await until(v.feed, "arrived"); assert.throws(() => visits.open("me"), /three Garys|this hour/);
+  const v = visits.open("me"); await until(v.feed, "arrived"); assert.throws(() => visits.open("me"), /this hour/);
   await visits.closeAll(); assert.deepEqual(await fleet.living(), []);
 });

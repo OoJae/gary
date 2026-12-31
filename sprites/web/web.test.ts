@@ -24,6 +24,8 @@ async function setup() {
   await new Promise<void>((r) => porter.listen(0, "127.0.0.1", r));
   const home = await mkdtemp(join(tmpdir(), "web-"));
   await writeFile(join(home, "judge-links"), "box for-a-judge\nwatch another-key-here\n");
+  // A crash can leave these cut short. The page opens anyway.
+  await writeFile(join(home, "guesses.jsonl"), '{"round":"r","pick":"nob\n'); await writeFile(join(home, "published.json"), '{"count":1,');
   const web = await program("web", { WEB_HOME: home, PORTER_URL: `http://127.0.0.1:${(porter.address() as { port: number }).port}` });
   return { base: web.base, ws: web.base.replace("http", "ws"), home, asked, heard, log: web.log, screens: screen.clients, stop: async () => { await web.stop(); for (const c of screen.clients) c.terminate(); screen.close(); porter.closeAllConnections(); porter.close(); } };
 }
@@ -80,8 +82,8 @@ test("the page's server: files, limits, guesses, judges, and the screen", async 
     assert.equal((await fetch(`${s.base}/api/visit`, { method: "POST", headers: { origin: "null" } })).status, 403);
     assert.doesNotMatch(s.log(), /Error/);
   });
-  await t.test("a visitor is counted by the address Fly saw, and the porter only gets a scrambled one", async () => {
-    const who = async (headers: Record<string, string>) => { await fetch(`${s.base}/api/visit`, { method: "POST", headers }); return JSON.parse(s.asked.at(-1)!.body).visitor as string; };
+  await t.test("an address is the one Fly saw, and the porter only gets a scrambled one", async () => {
+    const who = async (headers: Record<string, string>) => { await fetch(`${s.base}/api/visit`, { method: "POST", headers }); return JSON.parse(s.asked.at(-1)!.body).address as string; };
     const me = await who({ "fly-client-ip": "203.0.113.7" });
     assert.equal(await who({ "fly-client-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.1", cookie: "g=0123456789abcdef" }), me, "saying you're somebody else doesn't help");
     assert.notEqual(await who({ "fly-client-ip": "203.0.113.8" }), me);
@@ -90,11 +92,15 @@ test("the page's server: files, limits, guesses, judges, and the screen", async 
   await t.test("only a real judge's link gets the judges' lane", async () => {
     for (const [key, lane] of [["for-a-judge", "judge"], ["guess-again", "public"], ["for-a-ju", "public"], ["box", "public"], ["", "public"]] as const) { await fetch(`${s.base}/api/visit`, { method: "POST", headers: { "x-invite": key } }); assert.equal(JSON.parse(s.asked.at(-1)!.body).lane, lane); }
   });
+  await t.test("people in one office are counted apart, and so is the office", async () => {
+    const open = async (cookie?: string) => { const r = await fetch(`${s.base}/api/visit`, { method: "POST", headers: { "fly-client-ip": "192.0.2.7", ...(cookie ? { cookie } : {}) } }); return { cookie: r.headers.get("set-cookie")?.split(";")[0], sent: JSON.parse(s.asked.at(-1)!.body) as { visitor: string; address: string } }; };
+    const ann = await open(), bo = await open(), again = await open(ann.cookie); assert.notEqual(ann.sent.visitor, bo.sent.visitor); assert.equal(ann.sent.address, bo.sent.address); assert.deepEqual(again.sent, ann.sent); assert.doesNotMatch(JSON.stringify(ann.sent), /192\.0/);
+  });
   await t.test("a first guess counts once, and says nothing about who made it", async () => {
     const [round] = JSON.parse(await (await fetch(`${s.base}/game.json`)).text()); const guess = (pick: string) => fetch(`${s.base}/api/guess`, { method: "POST", body: JSON.stringify({ round: round.id, pick }) });
     await guess(round.yours); const again = await (await guess("nobody")).json(); assert.deepEqual(again, { [round.yours]: 1 });
     assert.equal((await guess("someone-else")).status, 400);
-    assert.deepEqual(Object.keys(JSON.parse((await readFile(join(s.home, "guesses.jsonl"), "utf8")).trim())), ["round", "pick", "day"]);
+    assert.deepEqual(Object.keys(JSON.parse((await readFile(join(s.home, "guesses.jsonl"), "utf8")).trim().split("\n").at(-1)!)), ["round", "pick", "day"]);
   });
   await t.test("the screen's first words always arrive", async () => {
     for (let i = 0; i < 25; i++) {

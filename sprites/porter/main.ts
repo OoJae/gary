@@ -44,7 +44,7 @@ await serve("porter", Number(process.env.PORT ?? 8083), {
     const r = await (MOLD ? fetch(`${MOLD}/words`, { method: "POST", headers: { "content-type": String(req.headers["content-type"] ?? "audio/webm") }, body: new Uint8Array(audio), signal: AbortSignal.timeout(25_000) }) : Promise.reject(new Error("no mold"))).catch(() => { throw new Refused(503, "We couldn't turn that into words. Type it instead."); });
     return { status: r.status, json: await r.json() };
   },
-  "POST /visits": async (req) => { const b = await readJson<{ visitor?: string; lane?: string }>(req, 1000); return { status: 201, json: { id: visits.open(String(b.visitor ?? "someone").slice(0, 64), laneOf(b.lane)).id } }; },
+  "POST /visits": async (req) => { const b = await readJson<{ visitor?: string; address?: string; lane?: string }>(req, 1000), who = String(b.visitor ?? "someone").slice(0, 64); return { status: 201, json: { id: visits.open(who, laneOf(b.lane), String(b.address ?? who).slice(0, 64)).id } }; },
   "POST /visits/([0-9a-f]+)/need": async (req, m) => { visits.need(m[1]!, String((await readJson<{ someone?: string }>(req, 2000)).someone ?? "")); return { json: { ok: true } }; },
   "POST /visits/([0-9a-f]+)/(pitch|fresh)": async (req, m) => {
     const type = String(req.headers["content-type"] ?? "");

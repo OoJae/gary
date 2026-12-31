@@ -26,7 +26,8 @@ test("a visit from the outside: told, chosen, picked up where it was left, and n
   const home = await mkdtemp(join(tmpdir(), "whole-"));
   const porter = await program("porter", { FLEET: "local", MIND: "pretend", PRETEND_MS: "1", PACE: "0", NO_CONNECTORS: "1", PORTER_HOME: join(home, "porter") }); t.after(porter.stop);
   const web = await program("web", { PORTER_URL: porter.base, WEB_HOME: join(home, "web") }); t.after(web.stop);
-  const post = (path: string, body: unknown = {}) => fetch(`${web.base}/api/visit${path}`, { method: "POST", headers: { "content-type": "application/json", origin: web.base }, body: JSON.stringify(body) });
+  let cookie = "";
+  const post = async (path: string, body: unknown = {}) => { const r = await fetch(`${web.base}/api/visit${path}`, { method: "POST", headers: { "content-type": "application/json", origin: web.base, cookie }, body: JSON.stringify(body) }); cookie ||= r.headers.get("set-cookie")?.split(";")[0] ?? ""; return r; };
   const { id } = (await (await post("")).json()) as { id: string };
 
   assert.equal((await post(`/${id}/pitch`, { text: "I'm going to kill you all" })).status, 400, "the porter was started with its rules");
@@ -42,7 +43,7 @@ test("a visit from the outside: told, chosen, picked up where it was left, and n
   // A phone that lost its line asks from the last thing it heard.
   for await (const e of story(await events(3))) { assert.deepEqual(e, seen[4]); break; }
 
-  // The third visit in an hour is the last, whoever asks for it.
+  // The third visit in an hour is one person's last.
   assert.equal((await post("")).status, 201); assert.equal((await post("")).status, 201); assert.equal((await post("")).status, 429);
 
   assert.match(await everything(home), said, "it's in his notebook while he's here");

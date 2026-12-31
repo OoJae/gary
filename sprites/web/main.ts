@@ -62,14 +62,16 @@ for (const f of files.values()) if (f.type === TYPES.html) {
 }
 for (const f of files.values()) { f.tag = `W/"${createHash("sha256").update(f.body).digest("base64url").slice(0, 16)}"`; if (/^text|json|svg/.test(f.type)) f.small = brotliCompressSync(f.body, { params: { [Z.BROTLI_PARAM_QUALITY]: 9 } }); }
 
+/** Null for a file that isn't there, or that a crash cut short. Nothing kept here is worth staying shut for. */
+const parsed = <T>(text: string): T | null => { try { return JSON.parse(text) as T; } catch { return null; } };
 /** First guesses in the front-page game: which round, which person. Never who guessed. */
 const rounds = new Map((JSON.parse(files.get("/game.json")?.body.toString() ?? "[]") as Array<{ id: string; people: Array<{ id: string }> }>).map((r) => [r.id, new Set(r.people.map((p) => p.id))]));
 const guesses = new Map<string, Map<string, number>>(); const guessed = new Set<string>(); let guessDay = "";
 const count = (round: string, pick: string) => { const m = guesses.get(round) ?? new Map<string, number>(); guesses.set(round, m); m.set(pick, (m.get(pick) ?? 0) + 1); };
-for (const l of (await readFile(`${HOME}/guesses.jsonl`, "utf8").catch(() => "")).split("\n").filter(Boolean)) { const g = JSON.parse(l) as { round: string; pick: string }; count(g.round, g.pick); }
+for (const l of (await readFile(`${HOME}/guesses.jsonl`, "utf8").catch(() => "")).split("\n").filter(Boolean)) { const g = parsed<{ round: string; pick: string }>(l); if (g) count(g.round, g.pick); }
 
 /** What the office has published. Kept on disk, so the front page never needs the office to be awake. */
-let published: Published = checkPublished(JSON.parse((await readFile(`${HOME}/published.json`, "utf8").catch(() => "")) || "null")) ?? { count: 0, since: "", takes: [] };
+let published: Published = checkPublished(parsed(await readFile(`${HOME}/published.json`, "utf8").catch(() => ""))) ?? { count: 0, since: "", takes: [] };
 const office = process.env.OFFICE !== "on" ? null : await new Office({
   home: HOME, porter, counter: process.env.COUNTER_URL ?? null, ownPage,
   box: async () => { const at = process.env.BOX_URL ?? (await connector("box")); return at ? new Box(at) : null; },
@@ -77,7 +79,7 @@ const office = process.env.OFFICE !== "on" ? null : await new Office({
 
 /** The listening test. Shut unless there's a link for it, and never in the office. */
 const listening = office ? null : await new Listening({
-  file: `${HOME}/listeners.json`, ownPage,
+  file: `${HOME}/listeners.json`, ownPage, whereFrom: (req, res) => visitorOf(req, res).address,
   // A file, so the test can be opened and shut without restarting anything: node deploy/build.ts listen
   key: async () => (await readFile(`${HOME}/listen-key`, "utf8").catch(() => "")).trim() || null,
   items: JSON.parse(await readFile(new URL("./listening.json", import.meta.url), "utf8")) as Item[],
@@ -92,14 +94,16 @@ const HEADERS = {
   "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "microphone=(self), camera=(), geolocation=()",
 };
 
-function visitorOf(req: IncomingMessage, res: ServerResponse): string {
+/** One person, by their cookie, and where they are. Offices and phone companies put a lot of people behind one address. */
+function visitorOf(req: IncomingMessage, res: ServerResponse): { visitor: string; address: string } {
   if (new Date().getUTCDate() !== saltDay) { salt = randomBytes(16); saltDay = new Date().getUTCDate(); }
   let cookie = req.headers.cookie?.match(/(?:^|; )g=([\w-]{16,32})/)?.[1];
   if (!cookie) { cookie = randomBytes(12).toString("base64url"); res.setHeader("set-cookie", `g=${cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}`); }
   // Fly writes the first of these itself. A visitor can write the second.
   const from = String(req.headers["fly-client-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0]!.trim();
-  // Someone who clears their cookie still counts as the same address.
-  return createHash("sha256").update(salt).update(from || cookie).digest("hex").slice(0, 32);
+  const hash = (what: string) => createHash("sha256").update(salt).update(what).digest("hex").slice(0, 32);
+  // Someone who clears their cookie is a new visitor, but still at the same address.
+  return { visitor: hash(cookie), address: hash(from || cookie) };
 }
 async function porter(path: string, init: RequestInit = {}): Promise<Response> {
   try { return await fetch(`${PORTER}${path}`, { ...init, signal: init.signal ?? AbortSignal.timeout(20_000) }); }
@@ -128,20 +132,20 @@ function file(req: IncomingMessage, _m: RegExpMatchArray, res: ServerResponse, p
 
 const server = await serve("web", Number(process.env.PORT ?? 8080), {
   "GET /healthz": async () => ({ json: { ok: true, porter: (await porter("/status").then((r) => r.ok).catch(() => false)) } }),
-  "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, site: PUBLIC, search: s.search ?? "words", busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
+  "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; full?: number | null; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, site: PUBLIC, search: s.search ?? "words", busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, full: s.full ?? null, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
   "POST /api/guess": async (req, _m, res) => {
     ownPage(req);
     const g = await readJson<{ round?: string; pick?: string } | null>(req, 500), round = String(g?.round), pick = String(g?.pick);
     if (!rounds.has(round) || (pick !== "nobody" && !rounds.get(round)!.has(pick))) throw new Refused(400, "no such round");
     const day = new Date().toISOString().slice(0, 10); if (day !== guessDay) { guessDay = day; guessed.clear(); }
-    const once = `${visitorOf(req, res)}:${round}`;
+    const once = `${visitorOf(req, res).address}:${round}`;
     if (!guessed.has(once)) { guessed.add(once); count(round, pick); await appendFile(`${HOME}/guesses.jsonl`, JSON.stringify({ round, pick, day }) + "\n"); }
     return { json: Object.fromEntries(guesses.get(round) ?? []) };
   },
   "POST /api/visit": async (req, _m, res) => {
     ownPage(req);
     const judge = office ? null : await judgeOf(String(req.headers["x-invite"] ?? ""));
-    const opened = await pass(await porter("/visits", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ visitor: judge ? `judge-${judge}` : visitorOf(req, res), lane: office ? "owner" : judge ? "judge" : "public" }) }));
+    const opened = await pass(await porter("/visits", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...visitorOf(req, res), ...(judge ? { visitor: `judge-${judge}` } : {}), lane: office ? "owner" : judge ? "judge" : "public" }) }));
     if (office && opened.status === 201) void office.follow((opened.json as { id: string }).id).catch((e) => console.error(`[office] lost a visit: ${(e as Error).message.slice(0, 160)}`));
     return opened;
   },

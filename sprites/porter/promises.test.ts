@@ -97,12 +97,12 @@ test("threats and other languages are turned away, and who needs you can't be ch
   await all.closeAll();
 });
 
-test("the hourly and daily limits are for everyone together", async (t) => {
+test("the hourly and daily limits on taps are for everyone together", async (t) => {
   const { visits } = await deaf(t); let now = Date.now();
-  const hour = visits({ limits: { perHour: 2 }, now: () => now }); hour.open("a"); hour.open("b");
-  assert.throws(() => hour.open("c"), /Too many/); now += 3_600_001; hour.open("c"); await hour.closeAll();
-  const day = visits({ limits: { perDay: 2 }, now: () => now }); day.open("a"); day.open("b"); now += 7_200_000;
-  assert.throws(() => day.open("c"), /Too many/); await day.closeAll();
+  const hour = visits({ limits: { startsPerHour: 2 }, now: () => now }); hour.open("a"); hour.open("b");
+  assert.throws(() => hour.open("c"), /as many people as he can/); now += 3_600_001; hour.open("c"); await hour.closeAll();
+  const day = visits({ limits: { startsPerDay: 2 }, now: () => now }); day.open("a"); day.open("b"); now += 7_200_000;
+  assert.throws(() => day.open("c"), /as many people as he can/); await day.closeAll();
 });
 
 test("leaving before you've said anything doesn't use up one of your three", async (t) => {

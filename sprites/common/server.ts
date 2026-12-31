@@ -2,7 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 export interface Reply { status?: number; json?: unknown; text?: string; type?: string; stream?: AsyncIterable<unknown> }
 export type Handler = (req: IncomingMessage, match: RegExpMatchArray, res: ServerResponse) => Promise<Reply | void> | Reply | void;
-export class Refused extends Error { readonly status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
+/** until is when it's worth asking again, if anyone knows. */
+export class Refused extends Error { readonly status: number; readonly until?: number; constructor(status: number, message: string, until?: number) { super(message); this.status = status; this.until = until; } }
 
 export async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
   const parts: Buffer[] = []; let size = 0;
@@ -42,7 +43,7 @@ export function serve(name: string, port: number, routes: Record<string, Handler
       if (status === 500) console.error(`[${name}] ${req.method} ${path.replace(/[0-9a-f]{8,}/g, "…")}: ${(e as Error).name} ${(e as Error).message.slice(0, 200)}`);
       // The rest of something too big is never read, so nothing else can come down the same line.
       if (!res.headersSent) res.writeHead(status, { "content-type": "application/json", ...(status === 413 ? { connection: "close" } : {}) });
-      res.end(JSON.stringify({ error: status === 500 ? "something broke here" : (e as Error).message }));
+      res.end(JSON.stringify({ error: status === 500 ? "something broke here" : (e as Error).message, until: e instanceof Refused ? e.until : undefined }));
     }
   });
   // Every address, which is what Fly needs. On a laptop, LISTEN_ON=127.0.0.1 keeps it off the network you're on.
