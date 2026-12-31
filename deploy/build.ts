@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { api, copies, DRY, exec, find, grant, policy, put, remove } from "./sprites.ts";
 
@@ -64,7 +65,7 @@ const stamp = () => new Date().toISOString().replace(/[-:T]/g, "").slice(0, 12);
 
 /** Only what runs on Fly. The scoring, its results and anything untracked stay here. */
 async function sendCode(name: string) {
-  const root = new URL("../", import.meta.url).pathname, tar = join(mkdtempSync(join(tmpdir(), "gary-code-")), "app.tgz");
+  const root = fileURLToPath(new URL("../", import.meta.url)), tar = join(mkdtempSync(join(tmpdir(), "gary-code-")), "app.tgz");
   const r = spawnSync("tar", ["--no-xattrs", "--exclude", "*.test.ts", "-czf", tar, "-C", root, "package.json", "package-lock.json", "tsconfig.json", "packages", "sprites", "web", "deploy"], { encoding: "utf8", env: { ...process.env, COPYFILE_DISABLE: "1" } });
   if (r.status !== 0) throw new Error(`couldn't pack the code: ${r.stderr}`);
   // Uploads arrive owned by root. In his own folder he can still delete them; in /tmp he can't.

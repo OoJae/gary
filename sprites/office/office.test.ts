@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,6 +9,8 @@ import type { VisitEvent } from "../../packages/shared/messages.ts";
 import type { Take } from "../../packages/shared/takes.ts";
 import { Feed } from "../common/server.ts";
 import { boxLocal } from "../../evals/box-local.ts";
+import { program } from "../local.ts";
+import { freePort } from "../porter/fleet.ts";
 
 const people = ["whose tap drips", "who can't sleep", "whose dog bites", "whose roof leaks", "who is lost"].map((someone, i) => ({ id: `aaaaaaa${i}`, someone, area: "" }));
 /** A porter that plays out a visit as soon as it has a pitch and someone who needs it. */
@@ -18,7 +20,7 @@ async function fakePorter() {
     const f = visits.get(id)!.feed; for (const e of [
       { type: "arrived", asset, gary: "g", linda: "l", copiedAt: "2026-12-27T10:00:00Z", tookMs: 900, waitedMs: 0 }, { type: "heard", words: text.split(" ").map((t, i) => ({ text: t, startMs: i, endMs: i + 1 })), cut: false },
       { type: "wrote", note: { kind: "got", text: "Fixes taps", quote: "fix taps", phrase: 0 } }, { type: "wrote", note: { kind: "lost", words: "SSO", phrase: 0 } }, { type: "voicemail", text: "Met someone today who fixes taps.", audio: null, tries: 1 },
-      { type: "result", verdict: { choices: [], right, sent: people[right ? 0 : 1]!.id, line: "Taps, clearly." }, yours: people[0]!.id, people: [{ ...people[0]!, someone: visits.get(id)!.need || "whose tap drips" }, ...people.slice(1)], leftOut: [] },
+      { type: "result", verdict: { choices: [], right, sent: people[right ? 0 : 1]!.id, line: "Taps, clearly." }, yours: people[0]!.id, people: [{ ...people[0]!, someone: visits.get(id)!.need || "whose tap drips" }, ...people.slice(1)] },
     ] as VisitEvent[]) f.push(e);
   };
   const server = createServer(async (req, res) => {
@@ -35,19 +37,16 @@ async function fakePorter() {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, visits, say, quiet: (on: boolean) => (silent = on), stop: () => { server.closeAllConnections(); server.close(); } };
 }
-const freePort = () => 20_000 + Math.floor(Math.random() * 40_000);
 async function site(env: Record<string, string>): Promise<{ base: string; home: string; child: ChildProcess }> {
-  const home = env.WEB_HOME ?? (await mkdtemp(join(tmpdir(), "site-"))), port = freePort();
-  const child = spawn(process.execPath, [new URL("../web/main.ts", import.meta.url).pathname], { stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, PORT: String(port), NODE_NO_WARNINGS: "1", NO_CONNECTORS: "1", ...env, WEB_HOME: home } });
-  await new Promise<void>((r) => child.stdout!.on("data", (d) => { if (String(d).includes("open")) r(); }));
-  return { base: `http://127.0.0.1:${port}`, home, child };
+  const home = env.WEB_HOME ?? (await mkdtemp(join(tmpdir(), "site-"))), { base, child } = await program("web", { NO_CONNECTORS: "1", ...env, WEB_HOME: home });
+  return { base, home, child };
 }
 const get = async (url: string) => (await fetch(url)).json() as Promise<any>;
 const post = (url: string, body: unknown = {}, headers: Record<string, string> = {}) => fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 const until = async (ok: () => Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await ok()) return; await new Promise((r) => setTimeout(r, 40)); } throw new Error("it never happened"); };
 
 test("the office keeps your takes, publishes only what you choose, and hears memos from Box", async (t) => {
-  const porter = await fakePorter(), account = await mkdtemp(join(tmpdir(), "box-")), box = await boxLocal(account), counterPort = freePort();
+  const porter = await fakePorter(), account = await mkdtemp(join(tmpdir(), "box-")), box = await boxLocal(account), counterPort = await freePort();
   const shop = await site({ PORTER_URL: porter.url, COUNTER_PORT: String(counterPort) });
   const env = { PORTER_URL: porter.url, OFFICE: "on", COUNTER_URL: `http://127.0.0.1:${counterPort}`, BOX_URL: box.url };
   let mine = await site(env);

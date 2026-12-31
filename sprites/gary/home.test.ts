@@ -1,22 +1,22 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { Day } from "../../packages/shared/day.ts";
+import { freePort } from "../porter/fleet.ts";
 import { savedAs } from "./home.ts";
 
 const kids: ChildProcess[] = []; after(() => kids.forEach((k) => k.kill("SIGKILL")));
-const freePort = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
 const day = (date: string, diary = "Looked for the roof keys."): Day => ({ date, diary, sticky: "roof keys??", ads: [{ price: "£640", title: "38-inch <b>ride-on</b>", by: "hedge_and_ledge", text: "Seat has a rip." }], reply: { ad: 0, text: "Is it still going?" } });
 
 async function gary(name: string) {
   const dir = await mkdtemp(join(tmpdir(), "gary-home-")), port = await freePort(), home = await freePort();
   // Stands in for Fly's own command, and counts how often it's asked.
   await writeFile(join(dir, "save.mjs"), `import { appendFileSync, readFileSync } from "node:fs"; appendFileSync(${JSON.stringify(join(dir, "saves"))}, process.argv[2] + "\\n"); const id = "v" + readFileSync(${JSON.stringify(join(dir, "saves"))}, "utf8").trim().split("\\n").length; const say = (type, data) => console.log(JSON.stringify({ type, data })); say("info", "Creating checkpoint..."); if (process.argv[2].includes("13-01")) say("error", "no room"); else console.log(JSON.stringify({ history: [{ parent_id: null, volume_id: "s2-x-rootfs-y" }], id: "cp:czIteC1yb290ZnMteQ:" + id, type: "checkpoint" }));`);
-  const k = spawn(process.execPath, [new URL("./main.ts", import.meta.url).pathname], { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, SPRITE_NAME: name, PORT: String(port), HOME_PORT: String(home), GARY_LIFE: join(dir, "life"), GARY_HOME: join(dir, "desk"), NO_CONNECTORS: "1", SAVE_COMMAND: `${process.execPath} ${join(dir, "save.mjs")}` } }); kids.push(k);
+  const k = spawn(process.execPath, [fileURLToPath(new URL("./main.ts", import.meta.url))], { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, SPRITE_NAME: name, PORT: String(port), HOME_PORT: String(home), GARY_LIFE: join(dir, "life"), GARY_HOME: join(dir, "desk"), NO_CONNECTORS: "1", SAVE_COMMAND: `${process.execPath} ${join(dir, "save.mjs")}` } }); kids.push(k);
   const health = async () => (await fetch(`http://127.0.0.1:${port}/health`)).json() as Promise<{ today: string | null; saved?: { id: string } | null; day?: Day }>;
   for (let i = 0; ; i++) { try { await health(); break; } catch (e) { if (i > 100) throw e; await new Promise((r) => setTimeout(r, 80)); } }
   const send = (d: unknown) => fetch(`http://127.0.0.1:${home}/home`, { method: "PUT", body: JSON.stringify(d), headers: { "content-type": "application/json" } });

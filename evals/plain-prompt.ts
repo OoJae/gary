@@ -4,6 +4,7 @@
  * Uses the five people an earlier run sealed, so the only thing that changes is how the voicemail was made.
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import type { SealedFive, Verdict } from "../packages/shared/types.ts";
@@ -13,10 +14,11 @@ import { localClaude, pool } from "./local-claude.ts";
 
 const { values: o } = parseArgs({ options: { from: { type: "string", default: "dev5" }, "at-once": { type: "string", default: "4" } } });
 interface Row { id: string; kind: string; pitch: string; five: SealedFive; h: { verdict: Verdict; voicemail: { text: string } } }
-const dir = new URL("./results/", import.meta.url).pathname, lines = (p: string) => (existsSync(p) ? readFileSync(p, "utf8").trim().split("\n").filter(Boolean) : []);
+const dir = fileURLToPath(new URL("./results/", import.meta.url)), lines = (p: string) => (existsSync(p) ? readFileSync(p, "utf8").trim().split("\n").filter(Boolean) : []);
 const rows = lines(`${dir}raw/${o.from}.jsonl`).map((l) => JSON.parse(l) as Row), raw = `${dir}raw/${o.from}-plain-prompt.jsonl`;
 const done = new Map(lines(raw).map((l) => { const r = JSON.parse(l) as { id: string; kind: string; text: string; right: number; leaks: string[] }; return [r.id, r]; }));
 
+const before = done.size;
 /** An honest try at the obvious version: the same man, told the same rules, in one go. */
 const SYSTEM = `You are Gary, 54, a tired facilities manager who knows nothing about technology or business talk. You're hearing this stranger for the first time.
 
@@ -37,5 +39,8 @@ const pct = (n: number, of: number) => Math.round((100 * n) / (of * 5)), both = 
 const table = Object.fromEntries(kinds.map((k) => { const rs = both.filter((r) => r.kind === k); return [k, { pitches: rs.length, "one prompt, right %": pct(rs.reduce((n, r) => n + done.get(r.id)!.right, 0), rs.length), "Gary, right %": pct(rs.reduce((n, r) => n + r.h.verdict.right, 0), rs.length), "one prompt, used a word Gary's rule stops": rs.filter((r) => stopped(r).length).length }]; }));
 const ids = both.filter((r) => r.id.endsWith("-plain")).map((r) => r.id.slice(0, -6)).filter((p) => done.has(`${p}-confusing`));
 const pairs = { of: ids.length, plainWins: 0, draws: 0, confusingWins: 0 }; for (const p of ids) { const a = done.get(`${p}-plain`)!.right, b = done.get(`${p}-confusing`)!.right; if (a > b) pairs.plainWins++; else if (a === b) pairs.draws++; else pairs.confusingWins++; }
-writeFileSync(`${dir}${o.from}-plain-prompt.json`, JSON.stringify({ from: o.from, when: new Date().toISOString(), model: m.name, prompt: SYSTEM, table, pairs, failed: rows.length - both.length }, null, 2) + "\n");
+const summary = { from: o.from, when: new Date().toISOString(), model: m.name, prompt: SYSTEM, table, pairs, failed: rows.length - both.length };
+const file = `${dir}${o.from}-plain-prompt.json`;
+if (done.size > before || !existsSync(file)) writeFileSync(file, JSON.stringify(summary, null, 2) + "\n");
+else console.log(`Nothing new was asked, so results/${o.from}-plain-prompt.json is left as it was.`);
 console.table(table); console.log("pairs with one prompt:", pairs);

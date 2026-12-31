@@ -45,7 +45,8 @@ export function serve(name: string, port: number, routes: Record<string, Handler
       res.end(JSON.stringify({ error: status === 500 ? "something broke here" : (e as Error).message }));
     }
   });
-  return new Promise((resolve) => server.listen(port, "0.0.0.0", () => resolve(server)));
+  // Every address, which is what Fly needs. On a laptop, LISTEN_ON=127.0.0.1 keeps it off the network you're on.
+  return new Promise((resolve) => server.listen(port, process.env.LISTEN_ON ?? "0.0.0.0", () => resolve(server)));
 }
 
 /** A line of events that late listeners can read from the start. */

@@ -107,12 +107,13 @@ async function porter(path: string, init: RequestInit = {}): Promise<Response> {
 }
 const pass = async (r: Response) => ({ status: r.status, json: await r.json() });
 /** Only this site's own page may ask for things. */
-function ownPage(req: IncomingMessage) { const o = req.headers.origin; if (o && new URL(o).host !== (req.headers["x-forwarded-host"] ?? req.headers.host)) throw new Refused(403, "not from there"); }
+function ownPage(req: IncomingMessage) { const o = req.headers.origin; if (o && (!URL.canParse(o) || new URL(o).host !== (req.headers["x-forwarded-host"] ?? req.headers.host))) throw new Refused(403, "not from there"); }
 
 /** Where the visitor thinks they are. Anything odd in it is left out, because it goes into the page. */
 const addressOf = (req: IncomingMessage) => { const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? ""); return /^[\w.-]+(:\d+)?$/.test(host) ? `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${host}` : ""; };
 function file(req: IncomingMessage, _m: RegExpMatchArray, res: ServerResponse, page?: string) {
-  const path = page ?? decodeURIComponent((req.url ?? "/").split("?")[0]!);
+  let path = page ?? (req.url ?? "/").split("?")[0]!;
+  try { path = decodeURIComponent(path); } catch { throw new Refused(404, "nothing here"); }
   const f = files.get(path === "/" ? "/index.html" : path);
   if (!f) throw new Refused(404, "nothing here");
   const page_ = f.type === TYPES.html, how = { "content-type": f.type, "cache-control": /\.(woff2|mp3|jpg|png)$|^\/screen-viewer\//.test(path) ? "public, max-age=86400" : "no-cache", ...(f.tag && !page_ ? { etag: f.tag } : {}), ...HEADERS };
@@ -130,8 +131,7 @@ const server = await serve("web", Number(process.env.PORT ?? 8080), {
   "GET /api/status": async () => { const s = (await (await porter("/status")).json()) as { working: number; queued: number; off?: boolean; search?: string; days?: unknown[]; once?: unknown }; return { json: { office: !!office, voice: VOICE, site: PUBLIC, search: s.search ?? "words", busy: s.working >= LIMITS.atOnce, queued: s.queued, off: !!s.off, days: s.days ?? [], once: s.once ?? null, limits: LIMITS } }; },
   "POST /api/guess": async (req, _m, res) => {
     ownPage(req);
-    const g = JSON.parse((await readBody(req, 500)).toString() || "{}") as { round?: string; pick?: string };
-    const round = String(g.round), pick = String(g.pick);
+    const g = await readJson<{ round?: string; pick?: string } | null>(req, 500), round = String(g?.round), pick = String(g?.pick);
     if (!rounds.has(round) || (pick !== "nobody" && !rounds.get(round)!.has(pick))) throw new Refused(400, "no such round");
     const day = new Date().toISOString().slice(0, 10); if (day !== guessDay) { guessDay = day; guessed.clear(); }
     const once = `${visitorOf(req, res)}:${round}`;

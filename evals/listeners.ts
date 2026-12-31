@@ -6,6 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { SealedFive, Verdict } from "../packages/shared/types.ts";
 import type { Listener } from "../sprites/web/listening.ts";
@@ -16,7 +17,7 @@ import { localClaude, pool } from "./local-claude.ts";
 
 const { values: o } = parseArgs({ options: { answers: { type: "string", default: "evals/private/listeners.json" }, gary: { type: "string", default: "fresh2" }, "at-once": { type: "string", default: "4" } } });
 interface Row { id: string; pitch: string; five: SealedFive; h: { verdict: Verdict; voicemail: { text: string } } }
-const here = (p: string) => new URL(p, import.meta.url).pathname, lines = <T>(p: string) => (existsSync(p) ? readFileSync(p, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : []);
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url)), lines = <T>(p: string) => (existsSync(p) ? readFileSync(p, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : []);
 const runs = o.gary.split(",").map((name) => ({ name, rows: new Map(lines<Row>(here(`./results/raw/${name}.jsonl`)).map((r) => [r.id, r])) })), sealed = runs[0]!.rows;
 const kindOf = (id: string) => (id.endsWith("-plain") ? "plain" as const : "confusing" as const), cant = (v: Verdict) => v.choices.filter((c) => c.sent === null).length;
 

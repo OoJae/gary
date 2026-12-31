@@ -1,6 +1,6 @@
 /** One visit, from the button to the last computer being destroyed. */
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Choice, HeardWord, Person, SealedFive } from "../../packages/shared/types.ts";
+import type { Choice, Person, SealedFive } from "../../packages/shared/types.ts";
 import type { LindaEvent, VisitEvent } from "../../packages/shared/messages.ts";
 import { LIMITS } from "../../packages/shared/limits.ts";
 import { notEnglish, visible } from "../../packages/shared/english.ts";
@@ -31,7 +31,6 @@ class Visit {
   garys = 1;
   /** told: this Gary has heard them. anyone: some Gary has. */
   five: SealedFive | null = null;
-  heard: HeardWord[] = []; garyNotes: string[] = [];
   told = false; anyone = false; busy = false; over = false; watchers = 0; lastSeen: number; pitched: Pitch | null = null; needed: string | null = null;
   constructor(visitor: string, lane: Lane, now: number) { this.visitor = visitor; this.lane = lane; this.startedAt = this.lastSeen = now; }
 }
@@ -152,10 +151,8 @@ export class Visits {
       ? await this.#send(v.gary!, "/hear", { kind: "text", code, linda: where, text: p.text })
       : await fetch(`${v.gary!.url}/hear-audio`, { method: "POST", headers: { "content-type": p.type, "x-code": code, "x-linda": where }, body: new Uint8Array(p.audio), signal: AbortSignal.timeout(90_000) });
     if (!res.ok) throw new Error(`Gary refused: ${res.status}`);
-    let rang = false; v.heard = []; v.garyNotes = [];
+    let rang = false;
     for await (const e of readLines<VisitEvent>(res)) {
-      if (e.type === "heard") v.heard = e.words;
-      if (e.type === "wrote" && e.note.kind === "lost") v.garyNotes.push(e.note.words);
       if (e.type === "voicemail") { rang = true; this.#mindless = 0; }
       if (e.type === "problem" && e.why === "mind") { this.#mindless = this.#now(); console.error("[porter] Claude isn't answering anyone. Is there credit left?"); }
       if (e.type === "problem") this.#forgive(v);
@@ -175,7 +172,7 @@ export class Visits {
     }
     if (!choices) throw new Error("Linda never decided");
     // Only here, on the porter, do her choices meet the sealed answer.
-    v.feed.push({ type: "result", verdict: tally(choices, v.five!.yours), yours: v.five!.yours, people: v.five!.people, leftOut: v.garyNotes });
+    v.feed.push({ type: "result", verdict: tally(choices, v.five!.yours), yours: v.five!.yours, people: v.five!.people });
     if (v.garys >= this.#L.garys || v.over) return;
     v.garys++; const coming = (v.coming = this.#fetchNext(v)); this.#coming.add(coming); void coming.finally(() => this.#coming.delete(coming));
   }
@@ -215,7 +212,7 @@ export class Visits {
     // They thought about it for too long, or changed their mind. Nobody was heard, so it isn't one of their three.
     if (!v.anyone) this.#forgive(v);
     for (const who of ["linda", "gary", "next"] as const) if (v[who]) await this.#destroy(v, who);
-    v.heard = []; v.garyNotes = []; v.pitched = null; v.needed = null; v.five = null;
+    v.pitched = null; v.needed = null; v.five = null;
     this.#visits.delete(v.id); v.feed.close(); this.#next();
   }
   async #destroy(v: Visit, who: "gary" | "linda" | "next") {

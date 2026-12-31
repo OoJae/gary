@@ -4,7 +4,6 @@ import { splitPhrases, trimToLimit, wordsFromText } from "../../packages/shared/
 import { LIMITS } from "../../packages/shared/limits.ts";
 import { refuse } from "../../packages/shared/refuse.ts";
 import { Gary } from "../../packages/mind/gary.ts";
-import { unknownIn } from "../../packages/mind/jargon.ts";
 import { Feed, Refused, readBody, readJson, serve } from "../common/server.ts";
 import { isCopy, myName, serviceUrl } from "../common/self.ts";
 import { listen, NoVoice, speak } from "../common/voice.ts";
@@ -94,7 +93,6 @@ await serve("gary", Number(process.env.PORT ?? 8081), {
     try { return { json: { text: (await listen(audio, String(req.headers["content-type"] ?? "audio/webm"))).map((w) => w.text).join(" ") } }; }
     catch (e) { if (e instanceof NoVoice) throw new Refused(503, "We can't turn speech into words today. Type it instead."); throw e; }
   },
-  "GET /unknown": () => ({ json: { example: unknownIn("a vector database") } }),
 });
 // Where the original leaves his day. Copies refuse: what they wake up with is what they've got.
 if (process.env.HOME_PORT) await serve("home", Number(process.env.HOME_PORT), {

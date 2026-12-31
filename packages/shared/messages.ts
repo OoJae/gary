@@ -20,7 +20,7 @@ export type VisitEvent =
   | { type: "choice"; index: number; sent: string | null; line: string }
   /** She rings back. What she says never gives the answer away: her computer doesn't know it. */
   | { type: "said"; line: string; audio: string | null }
-  | { type: "result"; verdict: Verdict; yours: string; people: Person[]; leftOut: string[] }
+  | { type: "result"; verdict: Verdict; yours: string; people: Person[] }
   | { type: "next-ready"; asset: string; copiedAt: string }
   | { type: "destroyed"; asset: string; who: "gary" | "linda"; copiedAt: string; destroyedAt: string }
   /** why is "mind" when Claude won't answer for anyone, so another Gary would be no better. */

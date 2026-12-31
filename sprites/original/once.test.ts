@@ -6,8 +6,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-const run = (script: string, args: string[], env: Record<string, string>) => new Promise<{ code: number | null; out: string; err: string }>((ok) => { const p = spawn(process.execPath, [new URL(script, import.meta.url).pathname, ...args], { env: { ...process.env, MIND: "pretend", ...env } }); let out = "", err = ""; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d)); p.on("close", (code) => ok({ code, out, err })); });
+const run = (script: string, args: string[], env: Record<string, string>) => new Promise<{ code: number | null; out: string; err: string }>((ok) => { const p = spawn(process.execPath, [fileURLToPath(new URL(script, import.meta.url)), ...args], { env: { ...process.env, MIND: "pretend", ...env } }); let out = "", err = ""; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d)); p.on("close", (code) => ok({ code, out, err })); });
 
 test("he can be told once, the five are sealed once, and nothing of his reaches the copies afterwards", async () => {
   const dir = await mkdtemp(join(tmpdir(), "once-")), env = { ORIGINAL_HOME: join(dir, "original"), PORTER_HOME: join(dir, "porter"), FLEET: "local" }, file = join(dir, "in.json");

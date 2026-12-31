@@ -15,7 +15,7 @@ const name = myName();
 const model = mind(); model.catch(() => {});
 const HOME = process.env.LINDA_HOME ?? "/home/sprite/linda-desk";
 await mkdir(HOME, { recursive: true });
-/** Everything that ever reached this computer. Anyone may read it. */
+/** Everything that ever reached this computer: what came and when, not what it said. */
 const arrivals: Array<{ at: string; what: string }> = [];
 const arrived = async (what: string) => { const a = { at: new Date().toISOString(), what }; arrivals.push(a); await appendFile(`${HOME}/arrivals.log`, `${a.at} ${what}\n`); };
 

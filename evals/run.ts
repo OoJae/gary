@@ -4,6 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync, appendFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import type { SealedFive, Verdict } from "../packages/shared/types.ts";
 import { violations } from "../packages/mind/jargon.ts";
@@ -29,11 +30,12 @@ const jobs: Job[] = [
   ...(sets.includes("companies") ? data.companies.map((c) => ({ ...c, kind: "company" })) : []),
 ];
 
-const dir = new URL("./results/", import.meta.url).pathname; mkdirSync(`${dir}raw`, { recursive: true });
+const dir = fileURLToPath(new URL("./results/", import.meta.url)); mkdirSync(`${dir}raw`, { recursive: true });
 const rawPath = `${dir}raw/${opt.name}.jsonl`;
 const done = new Map<string, Row>(existsSync(rawPath) ? readFileSync(rawPath, "utf8").trim().split("\n").filter(Boolean).map((l) => { const r = JSON.parse(l) as Row; return [r.id, r]; }) : []);
+const before = done.size;
 /** Which Gary this was: a fingerprint of his code, his word lists and Linda's people. */
-const code = (() => { const h = createHash("sha256"), at = (p: string) => new URL(`../packages/${p}`, import.meta.url).pathname; for (const d of ["mind", "mind/data", "shared"]) for (const f of readdirSync(at(d)).sort()) if (/\.(ts|txt|json)$/.test(f) && !f.endsWith(".test.ts")) h.update(f).update(readFileSync(`${at(d)}/${f}`)); return h.digest("hex").slice(0, 12); })();
+const code = (() => { const h = createHash("sha256"), at = (p: string) => fileURLToPath(new URL(`../packages/${p}`, import.meta.url)); for (const d of ["mind", "mind/data", "shared"]) for (const f of readdirSync(at(d)).sort()) if (/\.(ts|txt|json)$/.test(f) && !f.endsWith(".test.ts")) h.update(f).update(readFileSync(`${at(d)}/${f}`)); return h.digest("hex").slice(0, 12); })();
 const minds = { gary: localClaude(opt.gary), linda: localClaude(opt.linda) };
 const people = loadPeople();
 /** With --pinecone, a search that answers like Pinecone (see pinecone-local.py). It has to answer: no quiet fallback in a test. */
@@ -68,7 +70,10 @@ const summary = {
   table, pairs: { plainWins: pairs.filter((p) => p.plain > p.confusing).length, draws: pairs.filter((p) => p.plain === p.confusing).length, confusingWins: pairs.filter((p) => p.plain < p.confusing).length, of: pairs.length, detail: pairs },
   jargonLeaks: rows.filter((r) => r.jargon.length).map((r) => ({ id: r.id, words: r.jargon })), failed: jobs.length - rows.length,
 };
-writeFileSync(`${dir}${opt.name}.json`, JSON.stringify(summary, null, 2) + "\n");
+// Only added up again? Then what was published keeps its date, and the search that was really used.
+const file = `${dir}${opt.name}.json`;
+if (done.size > before || !existsSync(file)) writeFileSync(file, JSON.stringify(summary, null, 2) + "\n");
+else console.log(`Nothing new was asked, so results/${opt.name}.json is left as it was.`);
 console.table(table);
 console.log("pairs: plain wins", summary.pairs.plainWins, "draws", summary.pairs.draws, "confusing wins", summary.pairs.confusingWins, "of", pairs.length, "| jargon leaks", summary.jargonLeaks.length, "| failed", summary.failed);
 console.log(spent, `${Math.round((Date.now() - started) / 1000)}s`);

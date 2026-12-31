@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,16 +10,21 @@ import { loadPeople } from "../../packages/mind/people.ts";
 import type { VisitEvent } from "../../packages/shared/messages.ts";
 
 const search = lexicalSearch(loadPeople());
+/** A test that fails partway would leave its Garys running, and the whole run would never end. */
+const opened: Visits[] = []; after(() => Promise.all(opened.map((v) => v.closeAll())));
 const SAY = { kind: "text" as const, text: "I'm a plumber. I fix leaking pipes and broken boilers, and I come out at weekends." };
 async function setup(limits = {}) {
   const home = await mkdtemp(join(tmpdir(), "gary-"));
   const fleet = new LocalFleet(home, { MIND: "pretend", PACE: "0", PRETEND_MS: "5" });
-  return { home, fleet, visits: new Visits({ fleet, seal: (s) => sealFive(search, s), limits }) };
+  const visits = new Visits({ fleet, seal: (s) => sealFive(search, s), limits }); opened.push(visits);
+  return { home, fleet, visits };
 }
 async function until(feed: { read(): AsyncIterable<VisitEvent> }, type: VisitEvent["type"], n = 1) { const seen: VisitEvent[] = []; for await (const e of feed.read()) { seen.push(e); if (e.type === "problem" && type !== "problem") throw new Error(e.message); if (e.type === type && --n === 0) return seen; } throw new Error(`never saw ${type}: ${seen.map((e) => e.type)}`); }
 
 test("a whole visit: copied, heard, sealed first, decided, destroyed", async () => {
-  const { visits, fleet, home } = await setup();
+  const { visits, fleet, home } = await setup(), logs: string[] = [], destroy = fleet.destroy.bind(fleet);
+  // Her log goes when she does, so it's read on the way out.
+  fleet.destroy = async (name) => { if (name.endsWith("-linda")) logs.push(await readFile(join(home, name, "arrivals.log"), "utf8")); await destroy(name); };
   const v = visits.open("me");
   visits.pitch(v.id, SAY); visits.need(v.id, "Someone whose boiler is broken and the pipes are leaking.");
   const seen = await until(v.feed, "result");
@@ -29,19 +34,16 @@ test("a whole visit: copied, heard, sealed first, decided, destroyed", async () 
   assert.equal(result.verdict.choices.length, 5); assert.equal(result.verdict.right, 5);
   assert.equal(order.filter((t) => t === "choice").length, 5);
 
-  // Linda's log: two arrivals, nothing else, and nothing the stranger said.
-  const lindaHome = (await readdir(home)).find((d) => d.endsWith("-linda"))!;
-  const log = await readFile(join(home, lindaHome, "arrivals.log"), "utf8");
-  assert.deepEqual(log.trim().split("\n").map((l) => l.slice(25)), ["five people, sealed", "one voicemail, from Gary"]);
-
   const sealed = seen.find((e) => e.type === "sealed")!; assert.ok(sealed.type === "sealed");
   for (const p of sealed.people) { assert.match(p.id, /^[0-9a-f]{8}$/, "nothing marks the visitor's person"); assert.equal(p.area, ""); }
 
   await until(v.feed, "destroyed");
+  // Linda's log: two arrivals, nothing else, and nothing the stranger said.
+  assert.deepEqual(logs.map((log) => log.trim().split("\n").map((l) => l.slice(25))), [["five people, sealed", "one voicemail, from Gary"]]);
   await until(v.feed, "next-ready");
   assert.deepEqual((await fleet.living()).map((c) => c.name.split("-").at(-1)), ["gary", "gary"], "Linda goes first. Gary waits, and so does the next one");
   await visits.end(v.id);
-  assert.deepEqual(await fleet.living(), []);
+  assert.deepEqual(await fleet.living(), []); assert.deepEqual(await readdir(home), [], "and their folders go with them, notebook and all");
 });
 
 test("a Gary who's never met you: the last one is destroyed, the next hears it with an empty notebook", async () => {
@@ -86,6 +88,7 @@ test("busy: the rest queue, and the limits hold", async () => {
   assert.equal(visits.status().working, 2); assert.equal(visits.status().queued, 1);
   assert.ok(vs[2]!.feed.past.some((e) => e.type === "queued"));
   const judge = visits.open("j", "judge");
+  assert.deepEqual([judge, vs[2]!].map((v) => v.feed.past.flatMap((e) => (e.type === "queued" ? [e.ahead] : [])).at(-1)), [1, 2], "a judge goes to the front");
   await Promise.all([...vs, judge].map((v) => until(v.feed, "arrived")));
   assert.equal((await fleet.living()).length, 8);
   visits.open("a"); visits.open("a"); assert.throws(() => visits.open("a"), /three Garys/);
@@ -98,7 +101,7 @@ test("busy: the rest queue, and the limits hold", async () => {
 test("quiet and forgotten computers are swept up", async () => {
   let now = Date.now(); const home = await mkdtemp(join(tmpdir(), "gary-"));
   const fleet = new LocalFleet(home, { MIND: "pretend", PACE: "0" });
-  const visits = new Visits({ fleet, seal: (s) => sealFive(search, s), now: () => now });
+  const visits = new Visits({ fleet, seal: (s) => sealFive(search, s), now: () => now }); opened.push(visits);
   const v = visits.open("me"); await until(v.feed, "arrived");
   await fleet.copy("gary", "take-orphan-gary");
   await visits.sweep(); assert.equal((await fleet.living()).length, 3, "nothing is swept too early");

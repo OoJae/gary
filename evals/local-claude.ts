@@ -4,7 +4,7 @@
  */
 import { spawn } from "node:child_process";
 import { z } from "zod";
-import { NoAnswer, type Ask, type Model } from "../packages/mind/model.ts";
+import { NoAnswer, NoMind, type Ask, type Model } from "../packages/mind/model.ts";
 
 export const spent = { calls: 0, usd: 0, retries: 0 };
 
@@ -14,6 +14,7 @@ function run(bin: string, args: string[], input: string): Promise<string> {
     let out = "", err = "";
     const timer = setTimeout(() => p.kill(), 60_000);
     p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d));
+    p.on("error", (e) => { clearTimeout(timer); reject((e as NodeJS.ErrnoException).code === "ENOENT" ? new NoMind("Claude Code isn't installed here, or CLAUDE_CODE_EXECPATH is wrong.") : e); });
     p.on("close", (code) => { clearTimeout(timer); code === 0 ? resolve(out) : reject(new Error(`claude exited ${code}: ${(err || out).slice(0, 300)}`)); });
     p.stdin.end(input);
   });
@@ -39,6 +40,7 @@ export function localClaude(model: string, effort = "low"): Model {
           if (!parsed.success) throw new NoAnswer("wrong shape");
           return { value: parsed.data, usage: { inputTokens: raw.usage.input_tokens, outputTokens: raw.usage.output_tokens, ms: Date.now() - started } };
         } catch (e) {
+          if (e instanceof NoMind) throw e;
           if (attempt >= 2) throw e instanceof NoAnswer ? e : new Error(`local model failed three times: ${(e as Error).message}`);
           spent.retries++;
           await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));

@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer, get, type IncomingHttpHeaders } from "node:http";
 import { brotliDecompressSync } from "node:zlib";
@@ -8,6 +7,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
+import { program } from "../local.ts";
 
 const VISIT = "0123456789abcdef";
 /** A porter and a screen that greets the moment it's opened, like a real one. */
@@ -22,11 +22,10 @@ async function setup() {
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(reply));
   });
   await new Promise<void>((r) => porter.listen(0, "127.0.0.1", r));
-  const home = await mkdtemp(join(tmpdir(), "web-")), port = 20_000 + Math.floor(Math.random() * 20_000);
+  const home = await mkdtemp(join(tmpdir(), "web-"));
   await writeFile(join(home, "judge-links"), "box for-a-judge\nwatch another-key-here\n");
-  const web = spawn(process.execPath, [new URL("./main.ts", import.meta.url).pathname], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, PORT: String(port), WEB_HOME: home, PORTER_URL: `http://127.0.0.1:${(porter.address() as { port: number }).port}`, NODE_NO_WARNINGS: "1" } });
-  await new Promise<void>((r) => web.stdout.on("data", (d) => { if (String(d).includes("open")) r(); }));
-  return { base: `http://127.0.0.1:${port}`, ws: `ws://127.0.0.1:${port}`, home, asked, heard, stop: async () => { web.kill("SIGKILL"); for (const c of screen.clients) c.terminate(); screen.close(); porter.closeAllConnections(); porter.close(); } };
+  const web = await program("web", { WEB_HOME: home, PORTER_URL: `http://127.0.0.1:${(porter.address() as { port: number }).port}` });
+  return { base: web.base, ws: web.base.replace("http", "ws"), home, asked, heard, log: web.log, stop: async () => { await web.stop(); for (const c of screen.clients) c.terminate(); screen.close(); porter.closeAllConnections(); porter.close(); } };
 }
 
 test("the page's server: files, limits, guesses, judges, and the screen", async (t) => {
@@ -69,10 +68,27 @@ test("the page's server: files, limits, guesses, judges, and the screen", async 
   });
   await t.test("another site can't start visits", async () => {
     assert.equal((await fetch(`${s.base}/api/visit`, { method: "POST", headers: { origin: "https://elsewhere.example" } })).status, 403);
+    assert.equal((await fetch(`${s.base}/api/guess`, { method: "POST", headers: { origin: "https://elsewhere.example" }, body: "{}" })).status, 403);
+    assert.match((await fetch(s.base)).headers.get("content-security-policy")!, /frame-ancestors 'none'/, "or put the page inside its own");
     assert.equal((await fetch(`${s.base}/api/visit`, { method: "POST", headers: { origin: s.base } })).status, 200);
   });
+  await t.test("a made-up address never gets into the page, and odd requests aren't our fault", async () => {
+    const page = await new Promise<string>((r, no) => get(s.base, { headers: { host: 'x"><script>alert(1)</script>' } }, async (res) => { let b = ""; for await (const c of res) b += c; r(b); }).on("error", no));
+    assert.ok(!page.includes("alert(1)")); assert.match(page, /content="\/card.jpg"/);
+    for (const p of ["/%", "/%ff"]) assert.equal((await fetch(s.base + p)).status, 404, p);
+    for (const body of ["{", "null", ""]) assert.equal((await fetch(`${s.base}/api/guess`, { method: "POST", body })).status, 400, body);
+    assert.equal((await fetch(`${s.base}/api/visit`, { method: "POST", headers: { origin: "null" } })).status, 403);
+    assert.doesNotMatch(s.log(), /Error/);
+  });
+  await t.test("a visitor is counted by the address Fly saw, and the porter only gets a scrambled one", async () => {
+    const who = async (headers: Record<string, string>) => { await fetch(`${s.base}/api/visit`, { method: "POST", headers }); return JSON.parse(s.asked.at(-1)!.body).visitor as string; };
+    const me = await who({ "fly-client-ip": "203.0.113.7" });
+    assert.equal(await who({ "fly-client-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.1", cookie: "g=0123456789abcdef" }), me, "saying you're somebody else doesn't help");
+    assert.notEqual(await who({ "fly-client-ip": "203.0.113.8" }), me);
+    assert.match(me, /^[0-9a-f]{32}$/); assert.notEqual(me, createHash("sha256").update("203.0.113.7").digest("hex").slice(0, 32), "or anyone could work the address back out");
+  });
   await t.test("only a real judge's link gets the judges' lane", async () => {
-    for (const [key, lane] of [["for-a-judge", "judge"], ["guess-again", "public"], ["box", "public"], ["", "public"]] as const) { await fetch(`${s.base}/api/visit`, { method: "POST", headers: { "x-invite": key } }); assert.equal(JSON.parse(s.asked.at(-1)!.body).lane, lane); }
+    for (const [key, lane] of [["for-a-judge", "judge"], ["guess-again", "public"], ["for-a-ju", "public"], ["box", "public"], ["", "public"]] as const) { await fetch(`${s.base}/api/visit`, { method: "POST", headers: { "x-invite": key } }); assert.equal(JSON.parse(s.asked.at(-1)!.body).lane, lane); }
   });
   await t.test("a first guess counts once, and says nothing about who made it", async () => {
     const [round] = JSON.parse(await (await fetch(`${s.base}/game.json`)).text()); const guess = (pick: string) => fetch(`${s.base}/api/guess`, { method: "POST", body: JSON.stringify({ round: round.id, pick }) });

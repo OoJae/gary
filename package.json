@@ -9,8 +9,10 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning sprites/start.ts",
     "check": "tsc --noEmit",
-    "test": "node --test \"packages/**/*.test.ts\" \"sprites/**/*.test.ts\" \"evals/**/*.test.ts\"",
+    "test": "node --test --test-force-exit \"packages/**/*.test.ts\" \"sprites/**/*.test.ts\" \"evals/**/*.test.ts\"",
+    "page": "node evals/page.ts",
     "eval": "node evals/run.ts",
     "hear": "node evals/hear.ts"
   },

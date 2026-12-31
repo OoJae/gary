@@ -23,12 +23,13 @@ const server = createServer(async (req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r)); process.env.GATEWAY_LIST = `http://127.0.0.1:${(server.address() as AddressInfo).port}/list`; after(() => { server.closeAllConnections(); server.close(); });
 const search = lexicalSearch(loadPeople());
-async function say(words: string, mute = false) {
+async function say(words: string, mute = false, typed = false) {
   Object.assign(dg, { says: words, mute, listens: 0 });
   const fleet = new LocalFleet(await mkdtemp(join(tmpdir(), "gary-")), { MIND: "pretend", PACE: "0", PRETEND_MS: "5" }), visits = new Visits({ fleet, seal: (s) => sealFive(search, s) }), v = visits.open("me"), seen: VisitEvent[] = [];
-  visits.pitch(v.id, { kind: "audio", audio: Buffer.from("sound"), type: "audio/webm" }); visits.need(v.id, "whose boiler is broken");
-  for await (const e of v.feed.read()) { seen.push(e); if (e.type === "result" || e.type === "problem") break; }
-  await visits.closeAll(); return seen;
+  visits.pitch(v.id, typed ? { kind: "text", text: words } : { kind: "audio", audio: Buffer.from("sound"), type: "audio/webm" }); visits.need(v.id, "whose boiler is broken");
+  try { for await (const e of v.feed.read()) { seen.push(e); if (e.type === "result" || e.type === "problem") break; } }
+  finally { await visits.closeAll(); }
+  return seen;
 }
 const PLUMBER = "I'm a plumber. I fix leaking pipes and broken boilers.";
 
@@ -46,6 +47,10 @@ test("his wife rings back aloud before the answer is shown, and asks if she coul
   const mute = (await say(PLUMBER, true)).find((e) => e.type === "said"); assert.ok(mute?.type === "said" && mute.audio === null && mute.line.length > 5, "without a voice there are still her words");
 });
 test("if he loses his voice, the words still reach Linda", async () => { const seen = await say(PLUMBER, true), vm = seen.find((e) => e.type === "voicemail"); assert.ok(vm?.type === "voicemail" && vm.audio === null && vm.text.length > 10); assert.equal(seen.at(-1)!.type, "result"); });
+test("if she can't make out his voice, she reads the message instead", async () => {
+  dg.broken = true; const seen = await say(PLUMBER, false, true), end = seen.at(-1)!; dg.broken = false;
+  assert.ok(seen.some((e) => e.type === "voicemail" && e.audio)); assert.ok(end.type === "result" && end.verdict.right === 5);
+});
 test("a spoken threat is turned away, and so is silence", async () => {
   const rude = await say("I'm going to kill you all right now"); assert.ok(!rude.some((e) => e.type === "heard" || e.type === "voicemail")); const last = rude.at(-1)!; assert.ok(last.type === "problem" && /that sort of talk/.test(last.message));
   const few = (await say("Weekend.")).at(-1)!; assert.ok(few.type === "problem" && /All I caught was “Weekend”/.test(few.message));

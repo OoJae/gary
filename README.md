@@ -96,13 +96,12 @@ You need Node 22.18 or later. This runs the whole thing on your machine, with a 
 
 ```sh
 npm install
-FLEET=local MIND=pretend PORTER_HOME=/tmp/porter PORT=8093 node sprites/porter/main.ts &
-PORTER_URL=http://127.0.0.1:8093 WEB_HOME=/tmp/web PORT=8090 node sprites/web/main.ts
+npm start
 ```
 
-Then open http://localhost:8090. `MIND=pretend` uses a few simple rules in place of Claude, so everything moves but his wife's choices are poor. If you have Claude Code, `MIND=claude-code` gives them real minds.
+Then open http://localhost:8090. A few simple rules stand in for Claude, so everything moves but his wife's choices are poor. For real minds, set `ANTHROPIC_API_KEY` first, or `MIND=claude-code` if you have Claude Code. [More settings](docs/running.md), including the voices and the office.
 
-`npm test` runs the tests, and `npm run check` checks the types.
+`npm test` runs the tests, `npm run check` checks the types, and `npm run page` makes one visit in a real Chrome. [Adding up the results again](evals/README.md) takes a second and asks no model anything.
 
 To put it on Fly you need an organization with Sprites 2, a blank Sprite, and connectors for Anthropic (label `uses-claude`) and Pinecone (label `uses-pinecone`). Deepgram (`gary-voice`) and Box (`gary-office`) are optional: connect either one, deploy again, and the voices or the phone memos turn on by themselves. [deploy/build.ts](deploy/build.ts) explains each step, and `--dry` shows what it would do first.
 

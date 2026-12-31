@@ -54,6 +54,7 @@ test("a voicemail is checked against what the stranger meant", () => {
   assert.deepEqual(violations("Met someone today who answers the phone for dentists. Not by hand, mind.", pitch), []);
   assert.deepEqual(violations("Met someone today who is an estate agent by the harbour.", "I'm an estate agent. I sell flats near the harbour."), []);
   assert.ok(violations("Met someone today who runs a database.", "We keep your customer list tidy.").includes("database"), "jargon the model adds by itself");
+  assert.deepEqual(violations("Met someone today who sells shoes for Northwind.", "I sell shoes."), ["northwind"], "and names");
 });
 
 test("an abbreviation he doesn't know is always caught, and the everyday ones aren't", () => {
