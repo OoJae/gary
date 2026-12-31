@@ -22,18 +22,23 @@ let visit = "", events: EventSource | null = null, people: Person[] = [], board:
 let over = true, garys = 0, needSent = false, said = { pitch: "", need: "" }, ticking = 0, seen = Date.now();
 let last: { text: string } | Blob = { text: "" };
 let arrived: { asset: string; copiedAt: string; tookMs: number; waitedMs: number } | null = null;
+/** The tags they’ve seen. The next Gary may be destroyed without ever meeting them, and that isn’t news. */
+const met = new Set<string>();
 const now = () => tellings.at(-1)!;
 const desk = new Desk($("visit-desk"));
 
 // ---- Judges have a link of their own. It stays after the # so it's never sent to a log.
-const invite = new URLSearchParams(location.hash.slice(1)).get("k"); if (invite) { sessionStorage.setItem("invite", invite); history.replaceState(null, "", location.pathname); }
+let invite = new URLSearchParams(location.hash.slice(1)).get("k"); if (invite) history.replaceState(null, "", location.pathname);
+try { if (invite) sessionStorage.setItem("invite", invite); else invite = sessionStorage.getItem("invite"); } catch { /* cookies are off, so it lasts as long as the page */ }
+// Opened in a tab that already has the page, the link only changes what’s after the #, and the browser loads nothing.
+addEventListener("hashchange", () => { if (/[#&]k=/.test(location.hash)) location.reload(); });
 
 class Failed extends Error { readonly status: number; readonly full: boolean; constructor(status: number, message: string, full = false) { super(message); this.status = status; this.full = full; } }
 /** When it's worth coming back, by the visitor's own clock. */
 function later(until: number) { const d = new Date(Math.ceil(until / 60_000) * 60_000); return `Try again after ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}${d.toDateString() === new Date().toDateString() ? "" : " tomorrow"}.`; }
 async function ask(path: string, body?: unknown) {
-  const type = body instanceof Blob ? body.type : "application/json", key = sessionStorage.getItem("invite");
-  const r = await fetch(`/api/visit${path}`, { method: "POST", headers: { "content-type": type, ...(key ? { "x-invite": key } : {}) }, ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }) }).catch(() => { throw new Failed(0, "We couldn’t reach Gary. Check your connection and try again."); });
+  const type = body instanceof Blob ? body.type : "application/json";
+  const r = await fetch(`/api/visit${path}`, { method: "POST", headers: { "content-type": type, ...(invite ? { "x-invite": invite } : {}) }, ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }) }).catch(() => { throw new Failed(0, "We couldn’t reach Gary. Check your connection and try again."); });
   const j = (await r.json().catch(() => ({}))) as { id?: string; error?: string; until?: number };
   if (!r.ok) throw new Failed(r.status, (j.error ?? "Something broke. Try again.") + (j.until ? ` ${later(j.until)}` : ""), !!j.until); return j;
 }
@@ -55,7 +60,7 @@ function trouble(e: unknown, where: HTMLElement) {
 const clearTrouble = () => { for (const p of document.querySelectorAll(".problem.now")) p.remove(); };
 
 // ---- Starting and leaving
-function leave() { events?.close(); if (visit && !over) void ask(`/${visit}/leave`).catch(() => {}); over = true; }
+function leave() { events?.close(); if (visit && !over) void ask(`/${visit}/leave`).catch(() => {}); over = true; arrived = null; }
 /** A new visit, with nothing said in it yet. */
 async function open() {
   leave(); visit = (await ask("")).id!; over = false; arrived = null; garys = 0;
@@ -70,7 +75,12 @@ let starting = false;
 async function start(keep = false) {
   if (starting) return; starting = true; $("start").ariaBusy = "true"; stopCall(); hush(); $("front-problem").hidden = true;
   try { await open(); }
-  catch (e) { $("front").hidden = false; $("visit").hidden = true; if ((e as Failed).full) off((e as Error).message); else { $("front-problem").textContent = (e as Error).message; $("front-problem").hidden = false; } scrollTo(0, 0); return; }
+  // Their result stays where it is, so it can still be saved.
+  catch (e) {
+    const row = $("result").querySelector<HTMLElement>(".row"); if ($("front").hidden && row) return trouble(e, row);
+    $("front").hidden = false; $("visit").hidden = true; if ((e as Failed).full) off((e as Error).message); else { $("front-problem").textContent = curly((e as Error).message); $("front-problem").hidden = false; }
+    scrollTo(0, 0); return;
+  }
   finally { starting = false; $("start").ariaBusy = null; }
   tellings = []; people = []; needSent = false; if (!keep) said = { pitch: "", need: status.office ? $<HTMLInputElement>("memo-need").value.trim() : "" };
   $("front").hidden = true; $("visit").hidden = false; $("destroyed").textContent = "";
@@ -78,7 +88,9 @@ async function start(keep = false) {
   desk.reset("…", "on its way"); $("visit-caption").textContent = "His computer is on its way."; tell("");
   prompt("first", said.pitch); void viewer().catch(() => {});
 }
-addEventListener("pagehide", () => { if (visit && !over) navigator.sendBeacon(`/api/visit/${visit}/leave`); });
+// Safari and Firefox don’t say which site a bare one came from, and the server turns those away. They do for JSON.
+// Sent even if the visit looks over: on a reload Chrome hangs up the event line first. Leaving twice does no harm.
+addEventListener("pagehide", () => { if (visit) navigator.sendBeacon(`/api/visit/${visit}/leave`, new Blob(["{}"], { type: "application/json" })); });
 /** Running out while they read or think costs nothing. In the middle of a call, somebody has to say so. */
 function ended() { if (over) return; over = true; const s = $("visit").dataset.at; if (!$("visit").hidden && tellings.length && !now().verdict && s !== "pitch" && s !== "need") back("The line went dead. That was us, not you. Tell him again."); }
 /** Back to the words, with the reason. What they said is still there, and so are their earlier tries. */
@@ -116,7 +128,7 @@ function count() { const n = $<HTMLTextAreaElement>("pitch").value.trim().split(
 $("pitch").addEventListener("input", count);
 for (const id of ["pitch", "need"]) { $(id).addEventListener("input", here); $(id).addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter" && !(e as KeyboardEvent).shiftKey) { e.preventDefault(); $<HTMLFormElement>(`${id}-form`).requestSubmit(); } }); }
 async function sendPitch(body: { text: string } | Blob) {
-  clearTrouble(); last = body; const b = $<HTMLButtonElement>("pitch-send"); b.disabled = true;
+  const b = $<HTMLButtonElement>("pitch-send"); if (b.disabled) return; clearTrouble(); last = body; b.disabled = true;
   tellings.push({ why, words: body instanceof Blob ? "" : body.text, phrases: [], notes: [], missed: null, voicemail: "", verdict: null, strip: null });
   try {
     if (needSent) waiting();
@@ -124,10 +136,12 @@ async function sendPitch(body: { text: string } | Blob) {
     if (!needSent) { at("need"); $("need").focus({ preventScroll: true }); }
   } catch (e) { tellings.pop(); clearInterval(ticking); at("pitch"); trouble(e, $("pitch")); } finally { b.disabled = false; }
 }
-$("pitch-form").addEventListener("submit", (e) => { e.preventDefault(); const text = $<HTMLTextAreaElement>("pitch").value.trim(); said.pitch = text; void sendPitch({ text }); });
+$("pitch-form").addEventListener("submit", (e) => { e.preventDefault(); const text = $<HTMLTextAreaElement>("pitch").value.trim(); if (recorder && !text) return recorder.stop(); unheard(); said.pitch = text; void sendPitch({ text }); });
 
 // ---- Speaking
-let recorder: MediaRecorder | null = null;
+let recorder: MediaRecorder | null = null, dropped = false;
+/** They typed it instead, or went back. Whatever the microphone has isn’t sent. */
+function unheard() { dropped = true; recorder?.stop(); }
 /** Shows them they are being heard. Only a dead microphone counts as silent: a quiet one is sent, and Gary does his best. */
 function meter(stream: MediaStream, show: (loud: number) => void) {
   try {
@@ -137,13 +151,14 @@ function meter(stream: MediaStream, show: (loud: number) => void) {
   } catch { return { silent: () => false, stop: () => {} }; }
 }
 $("mic-button").addEventListener("click", async () => {
-  const b = $<HTMLButtonElement>("mic-button"); if (recorder) return recorder.stop(); clearTrouble();
-  let stream: MediaStream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return trouble(new Error("Your browser didn’t give us the microphone. You can type it instead."), $("mic")); }
+  const b = $<HTMLButtonElement>("mic-button"); if (recorder) return recorder.stop(); if (b.ariaBusy) return; clearTrouble(); b.ariaBusy = "true"; dropped = false;
+  let stream: MediaStream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { return trouble(new Error("Your browser didn’t give us the microphone. You can type it instead."), $("mic")); } finally { b.ariaBusy = null; }
+  if (dropped) { for (const t of stream.getTracks()) t.stop(); return; }
   const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t)), parts: Blob[] = [], loud = meter(stream, (n) => b.style.setProperty("--loud", n.toFixed(2)));
   recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 48_000 } : {}); recorder.ondataavailable = (e) => parts.push(e.data);
   const stop = setTimeout(() => recorder?.stop(), 10_000), warn = setTimeout(() => { if (recorder && loud.silent()) b.textContent = "We can’t hear you yet. Is your microphone on?"; }, 2500);
   recorder.onstop = () => {
-    clearTimeout(stop); clearTimeout(warn); const silent = loud.silent(); loud.stop(); for (const t of stream.getTracks()) t.stop(); recorder = null; b.classList.remove("on"); b.textContent = "Speak for 10 seconds"; const blob = new Blob(parts, { type: type ?? "audio/webm" });
+    clearTimeout(stop); clearTimeout(warn); const silent = loud.silent(); loud.stop(); for (const t of stream.getTracks()) t.stop(); recorder = null; b.classList.remove("on"); b.textContent = "Speak for 10 seconds"; const blob = new Blob(parts, { type: type ?? "audio/webm" }); if (dropped) return;
     if (silent) trouble(new Error("We didn’t hear a thing, so we didn’t send it. Check your microphone, or type it."), $("mic")); else if (blob.size > 2000) { said.pitch = ""; void sendPitch(blob); } else trouble(new Error("That was too short to hear. Try again."), $("mic"));
   };
   recorder.start(); here(); b.classList.add("on"); b.textContent = "Go on, he’s listening. Tap when you’re done";
@@ -151,8 +166,8 @@ $("mic-button").addEventListener("click", async () => {
 
 // ---- Who needs you?
 $("need-form").addEventListener("submit", async (e) => {
-  e.preventDefault(); clearTrouble(); said.need = $<HTMLTextAreaElement>("need").value.trim();
-  try { await deliver("need"); needSent = true; if ($("visit").dataset.at === "need") waiting(); } catch (err) { trouble(err, $("need")); }
+  e.preventDefault(); const b = $("need-form").querySelector("button")!; if (b.disabled) return; b.disabled = true; clearTrouble(); said.need = $<HTMLTextAreaElement>("need").value.trim();
+  try { await deliver("need"); needSent = true; if ($("visit").dataset.at === "need") waiting(); } catch (err) { trouble(err, $("need")); } finally { b.disabled = false; }
 });
 function waiting() {
   tell(""); at("wait"); clearInterval(ticking); const from = performance.now(); $("destroyed").textContent = "";
@@ -176,14 +191,14 @@ function come() {
 // ---- What the computers say
 async function on(e: VisitEvent): Promise<void> {
   switch (e.type) {
-    case "queued": tell(e.ahead === 1 ? "You’re next." : `${e.ahead - 1} people are ahead of you.`); return;
+    case "queued": tell(e.ahead === 1 ? "You’re next." : e.ahead === 2 ? "One person is ahead of you." : `${e.ahead - 1} people are ahead of you.`); return;
     case "fetching": tell(""); return;
     case "arrived": {
-      garys++; arrived = { asset: e.asset, copiedAt: e.copiedAt, tookMs: e.tookMs, waitedMs: e.waitedMs };
+      garys++; met.add(e.asset); arrived = { asset: e.asset, copiedAt: e.copiedAt, tookMs: e.tookMs, waitedMs: e.waitedMs };
       if ($("visit").dataset.at === "wait") come(); else tell("Gary’s here.");
       desk.reset(`ASSET ${e.asset}`, `COPIED ${clock(e.copiedAt)}`);
-      $("visit-caption").textContent = "A drawing of his screen, from what his computer reports.";
-      void desk.live(`/api/visit/${visit}/screen/gary`).then((ok) => { if (ok) $("visit-caption").textContent = "Live from his computer."; });
+      const drawn = () => { $("visit-caption").textContent = "A drawing of his screen, from what his computer reports."; }; drawn();
+      void desk.live(`/api/visit/${visit}/screen/gary`, drawn).then((ok) => { if (ok) $("visit-caption").textContent = "Live from his computer."; });
       return;
     }
     case "sealed": people = e.people; return;
@@ -199,7 +214,7 @@ async function on(e: VisitEvent): Promise<void> {
     case "said": await ringsBack(e.line, e.audio); return;
     case "result": now().verdict = e.verdict; people = e.people; await result(e.yours); return;
     case "next-ready": return;
-    case "destroyed": if (e.who === "gary") $("destroyed").textContent = `ASSET ${e.asset}. Copied ${clock(e.copiedAt)}. Destroyed ${clock(e.destroyedAt)}.`; return;
+    case "destroyed": if (met.has(e.asset) && e.who === "gary") $("destroyed").textContent = `ASSET ${e.asset}. Copied ${clock(e.copiedAt)}. Destroyed ${clock(e.destroyedAt)}.`; return;
     // No Gary anywhere can think, so fetching another would only waste a computer. The game needs none.
     case "problem": if (e.why === "mind") { home(); off(e.message); return; } back(e.message); return;
   }
@@ -215,6 +230,8 @@ async function call(text: string, audio: string | null) {
   now().voicemail = text; await answered(!!audio);
   await aloud($("slip"), text, mp3(audio));
   $("call-title").textContent = "She knows five people. Who does she send you?"; board = new Board($("board"), people);
+  // There was nothing down there to scroll to until now.
+  $("board").scrollIntoView({ block: "nearest" });
   await wait(calm ? 0 : 600);
 }
 /** She says who she'd send and why, before anyone sees whether she's right. */
@@ -251,19 +268,19 @@ function actions(s: Strip, v: Verdict, yours: string) {
   if (before && before.right !== s.right) note = "Same business. Only the words changed.";
   if (!beaten) share("quiet");
   if (s.sent && s.sent !== s.meant) { const b = button("I could help them too", "quiet", () => { const n = v.choices.filter((c) => c.sent === yours || c.sent === v.sent).length; b.replaceWith(make("span", `Fair enough. Counting both, that’s ${n} out of 5.`)); }); }
-  if (status.office) button("Your takes", "quiet", home);
+  if (status.office) button("Your takes", "quiet", home); else { const a = make("a", "Back to the front page", "quiet") as HTMLAnchorElement; a.href = "/"; row.append(a); }
   box.append(...(note ? [make("p", note, "note")] : []), row); return box;
 }
 
 /** Back to the front, leaving the computers behind. */
-function home() { hush(); clearInterval(ticking); leave(); visit = ""; $("visit").hidden = true; $("front").hidden = false; if (status.office) { void showOffice(); $("mine").scrollIntoView(); } else scrollTo(0, 0); }
+function home() { hush(); unheard(); clearInterval(ticking); leave(); visit = ""; $("visit").hidden = true; $("front").hidden = false; if (status.office) { void showOffice(); $("mine").scrollIntoView(); } else scrollTo(0, 0); }
 /** Said on the front page, so nobody works on a sentence he can't hear. */
-function off(why = "Gary can’t think straight today. That’s our fault, not yours.") { $("front-problem").textContent = `${why} You can still be his wife: her five people are further down this page.`; $("front-problem").hidden = false; }
+function off(why = "Gary can’t think straight today. That’s our fault, not yours.") { $("front-problem").textContent = curly(`${why} You can still be his wife: her five people are further down this page.`); $("front-problem").hidden = false; }
 
 // ---- The front page
 $("start").addEventListener("click", () => void start());
 tinsel($("visit-monitor")); tinsel($("machine")); mute($<HTMLButtonElement>("sound")); wakeOnTap(() => status.voice);
-firstCall(() => void start()); void game(() => void start());
+firstCall(() => void start()); game(() => void start()).catch(() => { $("play").hidden = true; });
 // On a slow line the page is readable before it works. A tap in that gap was kept, and it counts.
 const before = globalThis as unknown as { early?: EventListener; tapped?: HTMLButtonElement }; if (before.early) removeEventListener("click", before.early); if (before.tapped) { before.tapped.ariaBusy = null; before.tapped.click(); }
 void (async () => {
@@ -277,7 +294,7 @@ void (async () => {
   }
   if (status.off) off();
   // Someone with a private link still gets in.
-  else if (status.full && !status.office && !sessionStorage.getItem("invite")) off(`Gary’s met as many people as he can for now. ${later(status.full)}`);
+  else if (status.full && !status.office && !invite) off(`Gary’s met as many people as he can for now. ${later(status.full)}`);
   void (status.office ? showOffice() : showPublished()).catch((e) => console.error(e));
   $("sound").hidden = !status.voice; $("mic").hidden = !(status.voice && "MediaRecorder" in window && navigator.mediaDevices); count();
   // Each name opens that company's own rules in a new tab, so nobody loses their Gary by reading them.

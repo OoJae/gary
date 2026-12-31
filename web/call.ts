@@ -14,7 +14,7 @@ export function firstCall(onDone: () => void) {
   button.addEventListener("click", async () => {
     if (button.dataset.on) return stopCall();
     const mine = ++run, still = () => mine === run, follow = () => $("machine").scrollIntoView({ block: "nearest" }); button.dataset.on = "1"; button.textContent = "Stop"; $("call-lamp").textContent = "0"; unmute();
-    const c = (await (await fetch("/call.json")).json()) as Strip & { line: string }; if (!still()) return;
+    const c = (await fetch("/call.json").then((r) => r.json()).catch(() => null)) as (Strip & { line: string }) | null; if (!still()) return; if (!c) return idle("That didn’t load. Try again");
     const told = make("p", "", "hand"), line = make("p", "", "hand");
     box.replaceChildren(said, bit("Gary told his wife", "told", told), unsent); said.querySelector("p")!.replaceWith(words(c.said, false)); follow();
     await beep(); if (!still()) return;

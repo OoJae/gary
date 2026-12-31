@@ -61,8 +61,8 @@ export class Desk {
   }
   mowers() { const run = this.#run; void this.#hands.then(() => { if (run === this.#run) this.#front(true); }); }
   #front(mowers: boolean) { this.#mower.classList.toggle("front", mowers); this.#view.classList.toggle("away", mowers); }
-  /** Try to show the real screen. Resolves to false when there isn't one. */
-  async live(path: string): Promise<boolean> {
+  /** Try to show the real screen. Resolves to false when there isn't one. Says so if it goes away later. */
+  async live(path: string, gone: () => void): Promise<boolean> {
     const run = this.#run;
     try {
       const { default: RFB } = await viewer();
@@ -73,7 +73,7 @@ export class Desk {
       // Joined up isn't the same as showing. Until his picture has really arrived, the drawing stays, and so does its label.
       if (!ok || !(await painted(holder)) || run !== this.#run) { rfb.disconnect(); holder.remove(); return false; }
       holder.style.opacity = "1"; this.#viewer = rfb;
-      rfb.addEventListener("disconnect", () => holder.remove());
+      rfb.addEventListener("disconnect", () => { holder.remove(); if (run === this.#run) gone(); });
       return true;
     } catch { this.#el.querySelector(".real")?.remove(); return false; }
   }

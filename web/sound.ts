@@ -42,10 +42,11 @@ export async function aloud(el: HTMLElement, text: string, src: string | null, s
 export const mp3 = (base64: string | null) => (base64 ? `data:audio/mpeg;base64,${base64}` : null);
 
 /** The one switch for all of it, remembered on this device. */
+let set = (off: boolean) => { player.muted = off; };
 export function mute(button: HTMLButtonElement) {
-  const set = (off: boolean) => { player.muted = off; button.textContent = off ? "Turn the sound on" : "Turn the sound off"; try { localStorage.setItem("gary-quiet", off ? "1" : ""); } catch { /* private window */ } };
+  set = (off) => { player.muted = off; button.textContent = off ? "Turn the sound on" : "Turn the sound off"; try { localStorage.setItem("gary-quiet", off ? "1" : ""); } catch { /* private window */ } };
   button.addEventListener("click", () => set(!player.muted));
   try { set(localStorage.getItem("gary-quiet") === "1"); } catch { set(false); }
 }
 /** Pressing play means they want to hear it. */
-export const unmute = () => { player.muted = false; };
+export const unmute = () => set(false);

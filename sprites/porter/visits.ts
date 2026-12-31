@@ -133,7 +133,7 @@ export class Visits {
     if (clean.split(" ").length < 2) throw new Refused(400, "Say a bit more. Someone who…");
     if (inTrouble(clean)) throw new Refused(400, HELP);
     if (notEnglish(clean)) throw new Refused(400, "His wife only speaks English, sorry. Try it in English.");
-    if (clean.length > this.#L.needChars || clean.split(" ").length > this.#L.needWords) throw new Refused(400, "A bit shorter, please.");
+    if (clean.length > this.#L.needChars || clean.split(" ").length > this.#L.needWords) throw new Refused(400, `A bit shorter, please. ${this.#L.needWords} words at most.`);
     if (this.#o.refuse?.(clean)) throw new Refused(400, "Not that one, thanks.");
     v.needed = clean; void this.#maybeStart(v);
   }

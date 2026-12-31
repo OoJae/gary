@@ -4,7 +4,7 @@
 :root{color-scheme:light;--wall:#b9c9ba;--wall-2:#a9bcac;--dado:#4c6759;--dado-2:#3b5347;--ink:#18201b;--soft:#3d4a42;--paper:#fffdf6;--card:#fff;--hi:#f05a0e;--hi-ink:#a83c00;--line:#18201b;--desk:#d8c6a5;--desk-2:#b79f78;--hand:"Patrick Hand","Segoe Print",cursive}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--dado);color:var(--ink);font:17px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--dado);color:var(--ink);font:17px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;overflow-wrap:break-word}
 h1,h2,h3,p,figure,blockquote,ol{margin:0;padding:0}ol{list-style:none}
 h1{font-size:clamp(42px,5.6vw,80px);line-height:.98;font-weight:850;letter-spacing:-.025em;text-wrap:balance}
 h2{font-size:clamp(30px,3.6vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.015em;text-wrap:balance}
@@ -173,4 +173,5 @@ footer{background:var(--dado-2);color:#dfe8e0;padding-block:26px;font-size:15px}
 .strip:has(~.strip) .told{display:none}
 /* Half his screen at a time, big enough to read */
 .desk{aspect-ratio:1/1}.view{inset:0 auto auto 0;width:200%;aspect-ratio:1120/700;transition:transform .7s ease-in-out}.view.away{transform:translateX(-50%)}}
+@media(forced-colors:active){.pin:not(.off){forced-color-adjust:none}.go{border:2px solid}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}

@@ -23,7 +23,7 @@ export async function game(onDone: () => void) {
       const crowd = make("p"); 
       side.append(make("h3", id === r.yours ? "You got it." : id === "nobody" ? (r.right > 2 ? "She could." : "Nor could she.") : "Not them."), make("p", `The pins are his wife’s. She got it right ${r.right} ${r.right === 1 ? "time" : "times"} out of 5.`), crowd);
       const last = n === rounds.length - 1, go = make("button", last ? "Now tell Gary what you do" : r.next, "go"); go.type = "button"; go.style.marginTop = "18px";
-      go.onclick = () => { if (last) return onDone(); n++; show(); $("play").scrollIntoView(); };
+      go.onclick = () => { if (last) return onDone(); n++; show(); $("play-title").focus({ preventScroll: true }); $("play").scrollIntoView(); };
       side.append(go); box.append(left, side); after.replaceChildren(box);
       try {
         const res = await fetch("/api/guess", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ round: r.id, pick: id }) });

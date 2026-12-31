@@ -14,9 +14,17 @@ function asWords(said: Piece[]): Word[] {
 
 export async function picture(headline: string, strips: Array<{ strip: Strip; name: string }>, site: string) {
   const c = document.createElement("canvas"), g = c.getContext("2d")!, W = 1200, M = 48, GAP = 16; c.width = W;
-  await Promise.all(["800 60px Overpass", "600 24px Overpass", '30px "Patrick Hand"'].map((f) => document.fonts.load(f)));
-  const lay = (words: Word[], font: string, width: number) => { g.font = font; const space = g.measureText(" ").width, lines: Array<Array<Word & { x: number }>> = [[]]; let x = 0; for (const w of words) { const tied = w.text.startsWith("\0"), text = w.text.replace("\0", ""), wide = g.measureText(text).width, at = x && !tied ? x + space : x; if (at + wide > width && x && !tied) { lines.push([{ ...w, text, x: 0 }]); x = wide; } else { lines.at(-1)!.push({ ...w, text, x: at }); x = at + wide; } } return lines; };
-  const plain = (t: string, colour = INK): Word[] => curly(t).split(/\s+/).map((text) => ({ text, colour })), end = (s: string) => `${s.replace(/[.!]+$/, "")}.`;
+  await Promise.allSettled(["800 60px Overpass", "600 24px Overpass", '30px "Patrick Hand"'].map((f) => document.fonts.load(f)));
+  const lay = (words: Word[], font: string, width: number) => { g.font = font; const space = g.measureText(" ").width, lines: Array<Array<Word & { x: number }>> = [[]]; let x = 0;
+    for (const w of words) {
+      const tied = w.text.startsWith("\0"), wide = (t: string) => g.measureText(t).width; let text = w.text.replace("\0", ""), at = x && !tied ? x + space : x;
+      if (at + wide(text) > width && x && !tied) { lines.push([]); at = 0; }
+      // A web address can be wider than its column. It runs as far as it fits, then carries on below. A full stop may hang over the edge.
+      while (at + wide(text) > width + 12) { let n = text.length; while (n && at + wide(text.slice(0, n)) > width) n--; if (!n && !at) n = 1; if (n) lines.at(-1)!.push({ ...w, text: text.slice(0, n), x: at }); text = text.slice(n); lines.push([]); at = 0; }
+      lines.at(-1)!.push({ ...w, text, x: at }); x = at + wide(text);
+    }
+    return lines; };
+  const plain = (t: string, colour = INK): Word[] => curly(t).split(/\s+/).map((text) => ({ text, colour })), end = (s: string) => `${s.replace(/[.!?]+$/, "")}.`;
   const wide = [370, 400, W - 2 * M - 2 * GAP - 770], PAD = 20, many = strips.length > 1;
   const rows = strips.map(({ strip: s, name }) => {
     const said = asWords(s.said); if (said[0]) said[0].text = `“${said[0].text}`; if (said.at(-1)) said.at(-1)!.text += "”";
@@ -41,6 +49,6 @@ export async function picture(headline: string, strips: Array<{ strip: Strip; na
   g.fillStyle = "#f1f5ee"; g.font = "800 25px Overpass"; g.fillText("Gary has never met you either.", M, c.height - 43); g.font = "600 22px Overpass"; const where = site.replace(/^https?:\/\//, "").replace(/\/$/, ""); g.fillText(where, W - M - g.measureText(where).width, c.height - 41);
   const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/png")), file = new File([blob], "gary.png", { type: "image/png" });
   // Phones have somewhere to send it. Everywhere else it's saved.
-  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: `Gary has never met you either. ${site}` }).catch(() => {}); return; }
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) { const no = await navigator.share({ files: [file], text: `Gary has never met you either. ${site}` }).then(() => null, (e: Error) => e); if (!no || no.name === "AbortError") return; }
   const a = document.createElement("a"); a.download = "gary.png"; a.href = URL.createObjectURL(blob); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }

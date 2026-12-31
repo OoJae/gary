@@ -12,10 +12,13 @@ test("your words are faded where they stopped getting through, and none go missi
   for (const missed of [null, [], [0, 1, 2, 3, 4]]) assert.equal(pieces(phrases, notes, missed).map((p) => p.text).join(""), phrases.join(" "));
   assert.equal(show(pieces(["We do SSO (C++)."], [{ kind: "lost", words: "SSO", phrase: 0 }], null)), "We do [SSO] (C++).");
   assert.equal(show(pieces(["Assorted sso."], [{ kind: "lost", words: "SSO", phrase: 0 }], null)), "Assorted [sso].", "not the middle of another word");
+  assert.equal(show(pieces(["TPLOs FHOs, and OA."], [{ kind: "lost", words: "TPLOs, FHOs, OA", phrase: 0 }], null)), "[TPLOs] [FHOs], and [OA].", "two in a row, and one at the very start");
 });
 test("the line above the strip says what happened", () => {
   assert.equal(outcome({ sent: "whose tap drips", meant: "whose tap drips", right: 5 }), "She sent you the right person, every time.");
   assert.equal(outcome({ sent: "who is lost", meant: "whose tap drips", right: 1 }), "She sent you someone who is lost.");
+  assert.equal(outcome({ sent: "who asks who can help?", meant: "whose tap drips", right: 0 }), "She sent you someone who asks who can help.");
+  assert.equal(outcome({ sent: "whose tap drips", meant: "whose tap drips", right: 1 }), "She sent you the right person 1 time out of 5.");
   assert.equal(outcome({ sent: "", meant: "whose tap drips", right: 0 }), "She couldn’t tell who to send you.");
   assert.ok(!landed({ sent: "whose tap drips", meant: "whose tap drips", right: 2 }) && landed({ sent: "whose tap drips", meant: "whose tap drips", right: 3 }));
 });

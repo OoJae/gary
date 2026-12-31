@@ -9,6 +9,8 @@ const keep = () => { try { if (going) sessionStorage.setItem("listening", JSON.s
 // The link carries its key after the #, so it's never sent to a log.
 let key = new URLSearchParams(location.hash.slice(1)).get("k") ?? "";
 try { if (key) { sessionStorage.setItem("listen-key", key); history.replaceState(null, "", location.pathname); } else key = sessionStorage.getItem("listen-key") ?? ""; } catch { /* private window */ }
+// Opened in a tab that already has the page, the link only changes what’s after the #, and the browser loads nothing.
+addEventListener("hashchange", () => { if (/[#&]k=/.test(location.hash)) location.reload(); });
 
 async function ask<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
   const r = await fetch(`/api/listen${path}`, { method: "POST", headers: { "content-type": body instanceof Blob ? body.type : "application/json", "x-invite": key, ...headers }, body: body instanceof Blob ? body : JSON.stringify(body) }).catch(() => { throw new Error("The connection dropped. Try that again."); });
