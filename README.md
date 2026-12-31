@@ -6,11 +6,11 @@
 
 Tell Gary what you do in ten seconds. He's an AI stranger on a computer copied for one visitor, so he's hearing it for the first time. He leaves his wife a voicemail about you. She knows five people with problems, and from that voicemail alone she decides which one to send you. Then she rings back, and the computers are destroyed.
 
-If you were clear, she sends the person you can help. If you weren't, you find out who you get instead.
+If you were clear, she sends the person you can help. If you weren't, she usually can't tell who to send. Now and then she sends somebody else.
 
 ![The same business described twice. In trade talk, Gary's wife sends someone with a bad knee. In plain words, to a new Gary, she sends the owner of the Labrador, five times out of five.](docs/two-tries.png)
 
-That's one made-up business from [our unseen test](evals/results/raw/fresh2.jsonl), described twice. Both runs are real. Faded words never reached her.
+That's one made-up business from [our unseen test](evals/results/raw/fresh2.jsonl), described twice. Both runs are real. Gary took "post-op" to mean people, so she sent a person. That's rare: she sent the wrong one for two of our 80 pitches. Usually she says she can't tell. The faded parts didn't get through to her.
 
 ## Why he needs a Sprite
 
@@ -27,8 +27,8 @@ One agent is kept for good. Every other one lasts a few minutes.
 
 1. **Copy.** The porter, the only Sprite allowed to, copies one Gary and one wife for you. It keeps two of each copied early and asleep, so you don't wait ten seconds, and the page tells you how old yours is. It holds no token, only Fly's permission to copy and destroy those two kinds.
 2. **Seal.** You finish the sentence "Someone who…". Pinecone finds the people whose problems sound most like that one, out of 612. Four of them join yours, and his wife gets the five. The right answer is now fixed, and only the porter knows it.
-3. **Hear.** Gary hears a few words at a time. Words most people would have to ask about are blanked out before the model sees them. Each note must quote words you really said.
-4. **Ring.** He writes the voicemail from his notebook alone. Code rejects jargon and names. A second check looks for anything he made up, and cuts it.
+3. **Hear.** Gary hears a few words at a time. Words most people would have to ask about are blanked out before he writes anything down. Each note must quote words you really said.
+4. **Ring.** He writes the voicemail from his notebook alone. Code rejects jargon and names. A second check looks for anything he made up, and cuts what it finds.
 5. **Choose.** His wife listens and picks five times, with the people in a new order each time. The list has no numbers, so she has to say who she means. "I can't tell" is allowed.
 6. **Ring back.** She says who she'd send and why. If she can't tell, she says the same thing every time: "Ask them what they actually do, love, and who for." You answer that to the next Gary.
 7. **Destroy.** Gary and his wife go. If you want another go, a Gary who has never met you is already waiting.
@@ -61,7 +61,7 @@ We froze Gary, then gave him 80 pitches he'd never been tested on, once. Forty o
 
 **So he isn't just a prompt.** Asked to play a facilities manager, the model still followed nearly everything, and his wife sent the right person 93% of the time after trade talk. With Gary's rules that fell to 48%. After plain words, both got 99%.
 
-**He missed our target.** We'd set the bar at 11 of 15 pairs, which is 15 of 20. An earlier version had also won 12 of 20, on a different unseen set, with one loss. In all eight ties the trade talk had something plain in it, like "I'm a lift engineer" or "We drill boreholes". Gary passed that on, said he didn't follow the rest, and it was enough for her.
+**He missed our target.** We'd set the bar at 11 of 15 pairs, which is 15 of 20. An earlier version had also won 12 of 20, on a different unseen set, with one loss. In seven of the eight ties the trade talk had something plain in it, like "I'm a lift engineer" or "We drill boreholes". Gary passed that on, said he didn't follow the rest, and it was enough for her. In the eighth he repeated "chargebacks", a trade word our check should have caught.
 
 | The other 40 pitches | His wife sent the right person |
 |---|---|
@@ -84,7 +84,7 @@ We froze Gary, then gave him 80 pitches he'd never been tested on, once. Forty o
 | Said a better way, after seeing his voicemail | 103 |
 | One sentence, answering a question like hers | 105 |
 
-- **Part of any miss is luck.** The same words can fail with one Gary and get through to the next, and the page says so.
+- **Part of any miss is luck.** The same words can fail with one Gary and get through to the next, and the page says so. Of the 12 trade-talk versions that lost in the first table, five did as well as the plain one, or better, when a new Gary heard them. We didn't retell the ones that tied.
 - **Her question isn't magic.** Just trying to say it better did as well. We ask it because it's easier to answer a question than to improve a sentence.
 - **We picked these because they'd failed**, and an AI rewords itself more easily than most people do.
 
@@ -118,6 +118,7 @@ deploy/            everything on Fly, from nothing
 
 - **Gary is AI.** He's a consistent stranger, not a real one. Try him first, then try a person.
 - **Clear isn't the same as good.** He can tell you that your sentence survives being repeated. He can't tell you whether anyone wants what you sell.
+- **He gets details wrong.** Of the 70 messages he wrote himself in the unseen test, at least four say something the stranger didn't. His wife still picked the right person after three of them.
 - **He only speaks English**, and hears at most 35 words.
 - **We don't save what you say.** We sent a made-up word through a visit, then searched the disks and logs of all six permanent computers, and it had left nothing. Fly, Anthropic, Deepgram and Pinecone each handle part of it under their own rules, so leave out names and secrets.
 
