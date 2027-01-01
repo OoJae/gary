@@ -97,6 +97,12 @@ test("a visit from the outside: told, chosen, picked up where it was left, and n
     break;
   }
 
+  // A page that opens a new line, because the old one went quiet, says where to start.
+  for await (const e of story(await fetch(`${web.base}/api/visit/${id}/events?from=4`))) {
+    assert.deepEqual(e, seen[4]);
+    break;
+  }
+
   // The third visit in an hour is one person's last.
   assert.equal((await post("")).status, 201);
   assert.equal((await post("")).status, 201);

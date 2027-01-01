@@ -160,8 +160,7 @@ async function open() {
   arrived = null;
   garys = 0;
   let q: Promise<void> = Promise.resolve();
-  const mine = visit,
-    es = (events = new EventSource(`/api/visit/${visit}/events`));
+  const mine = visit;
   const then = (work: () => unknown) => {
     q = q
       .then(async () => {
@@ -169,18 +168,41 @@ async function open() {
       })
       .catch((err) => console.error(err));
   };
-  es.onmessage = (m) => {
-    const e = JSON.parse(m.data as string) as VisitEvent;
-    then(() => on(e));
+  let next = 0,
+    heard = Date.now(),
+    patience = 15_000;
+  const listen = () => {
+    const es = (events = new EventSource(`/api/visit/${mine}/events?from=${next}`));
+    heard = Date.now();
+    es.onmessage = (m) => {
+      heard = Date.now();
+      const n = Number(m.lastEventId);
+      if (n < next) return;
+      next = n + 1;
+      const e = JSON.parse(m.data as string) as VisitEvent;
+      then(() => on(e));
+    };
+    es.addEventListener("beat", () => (heard = Date.now()));
+    es.addEventListener("over", () => {
+      es.close();
+      then(ended);
+    });
+    // A dropped line mends itself. If it can't, the visit is gone.
+    es.onerror = () => {
+      if (es.readyState === EventSource.CLOSED) then(ended);
+    };
   };
-  es.addEventListener("over", () => {
-    es.close();
-    then(ended);
-  });
-  // A dropped line mends itself. If it can't, the visit is gone.
-  es.onerror = () => {
-    if (es.readyState === EventSource.CLOSED) then(ended);
-  };
+  listen();
+  // On bad Wi-Fi a line can die without the browser noticing. The server says something every 5 seconds, so 15 of nothing means it has.
+  // Or the line is so slow that the voicemail is still coming. So each new line gets twice as long as the last.
+  const check = setInterval(() => {
+    if (mine !== visit || events!.readyState === EventSource.CLOSED) clearInterval(check);
+    else if (Date.now() - heard > patience) {
+      patience *= 2;
+      events!.close();
+      listen();
+    }
+  }, 3000);
 }
 let starting = false;
 async function start(keep = false) {

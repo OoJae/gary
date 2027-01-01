@@ -368,7 +368,9 @@ const server = await serve("web", Number(process.env.PORT ?? 8080), {
   },
   "GET /api/visit/([0-9a-f]{16})/events": async (req, m, res) => {
     // A page that lost its connection carries on from where it was.
-    let from = Number(req.headers["last-event-id"] ?? -1) + 1;
+    const last = req.headers["last-event-id"];
+    let from =
+      last === undefined ? Number(new URL(req.url!, "http://x").searchParams.get("from") ?? 0) : Number(last) + 1;
     const stop = new AbortController();
     res.on("close", () => stop.abort());
     const r = await porter(`/visits/${m[1]}/events?from=${from}`, { signal: stop.signal });
@@ -380,7 +382,8 @@ const server = await serve("web", Number(process.env.PORT ?? 8080), {
       ...HEADERS,
     });
     res.flushHeaders();
-    const beat = setInterval(() => res.write(": still here\n\n"), 15_000);
+    // The page listens for these. When they stop, its line has died without saying so, and it opens another.
+    const beat = setInterval(() => res.write("event: beat\ndata: {}\n\n"), 5000);
     try {
       for await (const e of readLines(r)) res.write(`id: ${from++}\ndata: ${JSON.stringify(e)}\n\n`);
       res.write("event: over\ndata: {}\n\n");
