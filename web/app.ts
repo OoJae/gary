@@ -91,6 +91,8 @@ async function ask(path: string, body?: unknown) {
     method: "POST",
     headers: { "content-type": type, ...(invite ? { "x-invite": invite } : {}) },
     ...(body === undefined ? {} : { body: body instanceof Blob ? body : JSON.stringify(body) }),
+    // Long enough for twelve seconds of sound on a slow phone. After that, it isn't coming.
+    signal: AbortSignal.timeout(45_000),
   }).catch(() => {
     throw new Failed(0, "We couldn’t reach Gary. Check your connection and try again.");
   });
@@ -170,10 +172,17 @@ async function open() {
   };
   let next = 0,
     heard = Date.now(),
+    opened = false,
+    mending = false,
     patience = 15_000;
   const listen = () => {
     const es = (events = new EventSource(`/api/visit/${mine}/events?from=${next}`));
     heard = Date.now();
+    opened = false;
+    es.onopen = () => {
+      heard = Date.now();
+      opened = true;
+    };
     es.onmessage = (m) => {
       heard = Date.now();
       const n = Number(m.lastEventId);
@@ -194,16 +203,24 @@ async function open() {
   };
   listen();
   // On bad Wi-Fi a line can die without the browser noticing. The server says something every 5 seconds, so 15 of nothing means it has.
-  // Or the line is so slow that the voicemail is still coming. So each new line gets twice as long as the last.
-  const check = setInterval(() => {
-    if (mine !== visit || events!.readyState === EventSource.CLOSED) clearInterval(check);
-    else if (Date.now() - heard > patience) {
-      patience *= 2;
-      events!.close();
-      listen();
-    }
+  // Or it's so slow that the voicemail is still coming. So after that the next line gets twice as long.
+  const check = setInterval(async () => {
+    if (mending) return;
+    if (mine !== visit || events!.readyState === EventSource.CLOSED) return clearInterval(check);
+    if (Date.now() - heard < (opened ? patience : 8000)) return;
+    if (opened) patience *= 2;
+    mending = true;
+    events!.close();
+    await dropDead();
+    mending = false;
+    if (mine === visit && !over) listen();
   }, 3000);
 }
+/** A browser keeps up to six lines to a site and uses them again. They die together, so try each one, and it drops any that don't answer. */
+const dropDead = () =>
+  Promise.allSettled(
+    Array.from({ length: 6 }, () => fetch("/icon.svg", { cache: "no-store", signal: AbortSignal.timeout(4000) })),
+  );
 let starting = false;
 async function start(keep = false) {
   if (starting) return;
